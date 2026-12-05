@@ -9,6 +9,24 @@ import Main, { Privacy } from './src/Main';
 import { loadAll, save } from './src/core';
 import { C, F } from './src/theme';
 
+// App-wide: show errors on screen instead of a blank white page.
+class Boundary extends React.Component {
+  state = { err: null };
+  static getDerivedStateFromError(err) { return { err }; }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <View style={{ flex: 1, backgroundColor: '#0A0B0D', padding: 28, justifyContent: 'center' }}>
+        <Text style={{ color: '#F3F4EF', fontSize: 24, fontWeight: '800' }}>Something went wrong</Text>
+        <Text selectable style={{ color: '#FF5FA2', fontSize: 12, marginTop: 12 }}>{String(this.state.err?.message || this.state.err)}</Text>
+        <Pressable onPress={() => { this.setState({ err: null }); this.props.onReset?.(); }} style={{ marginTop: 24, height: 54, borderRadius: 16, backgroundColor: '#FF5FA2', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#0A0B0D', fontSize: 17, fontWeight: '800' }}>Back to the map</Text>
+        </Pressable>
+      </View>
+    );
+  }
+}
+
 export default function App() {
   const [fonts] = useFonts({ BricolageGrotesque_500Medium, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, JetBrainsMono_500Medium, JetBrainsMono_700Bold });
   const [data, setData] = useState(null);
@@ -22,6 +40,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
+      <Boundary onReset={() => patch({ onboarded: true })}>
       {!data.onboarded ? (
         <>
           <Onboarding
@@ -35,6 +54,7 @@ export default function App() {
       ) : (
         <Main data={data} setData={setData} startDemo={demo} privacyOpen={privacyOpen} setPrivacyOpen={setPrivacyOpen} />
       )}
+      </Boundary>
       {safety && <Modal transparent animationType="slide" onRequestClose={() => setSafety(false)}>
         <Pressable style={s.back} onPress={() => setSafety(false)} />
         <View style={s.card}>
