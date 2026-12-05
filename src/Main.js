@@ -243,7 +243,10 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
 
       {/* top bar */}
       <View style={[s.topbar, { top: ins.top + 6 }]} pointerEvents="box-none">
-        <View style={s.brand}><Text style={s.brandT}>get<Text style={{ color: C.acc }}>up!</Text></Text></View>
+        <View style={[s.brand, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+          <Image source={require('../assets/logo.png')} style={{ width: 30, height: 20 }} resizeMode="contain" />
+          <Text style={s.brandT}>get<Text style={{ color: C.acc }}>up!</Text></Text>
+        </View>
         <Pressable style={s.pill} onPress={() => setModal('wallet')}>
           <View style={s.lvl}><Text style={s.lvlT}>LV {lvl}</Text></View>
           <Text style={s.pillT}>{data.history.length ? `${Math.round(data.wallet.claude).toLocaleString()} cr / $${(data.wallet.openai + data.wallet.gemini).toFixed(2)}` : 'Wallet'}</Text>

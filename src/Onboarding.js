@@ -105,7 +105,7 @@ export default function Onboarding({ onDone, onPrivacy, onSafety }) {
 
       <View style={[s.top, { paddingTop: ins.top + 8 }]}>
         <Pressable onPress={() => onDone(true)} hitSlop={12}><Text style={s.link}>Demo mode</Text></Pressable>
-        <View style={s.badge}><Text style={s.badgeT}>g<Text style={{ color: C.acc }}>!</Text></Text></View>
+        <View style={s.badge}><Image source={require('../assets/logo-white.png')} style={{ width: 30, height: 20 }} resizeMode="contain" /></View>
         <View style={{ width: 88 }} />
       </View>
 
