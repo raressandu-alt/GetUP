@@ -33,6 +33,7 @@ export default function App() {
   const [demo, setDemo] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [safety, setSafety] = useState(false);
+  const [showIntro, setShowIntro] = useState(true); // welcome screens on every launch
   useEffect(() => { loadAll().then(setData); }, []);
   if (!fonts || !data) return <View style={{ flex: 1, backgroundColor: '#07181B' }} />;
 
@@ -40,11 +41,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <Boundary onReset={() => patch({ onboarded: true })}>
-      {!data.onboarded ? (
+      <Boundary onReset={() => setShowIntro(false)}>
+      {showIntro || !data.onboarded ? (
         <>
           <Onboarding
-            onDone={d => { setDemo(d); patch({ onboarded: true }); }}
+            onDone={d => { setDemo(d); setShowIntro(false); patch({ onboarded: true }); }}
             onPrivacy={() => setPrivacyOpen(true)} onSafety={() => setSafety(true)} />
           {privacyOpen && <Modal transparent animationType="slide" onRequestClose={() => setPrivacyOpen(false)}>
             <Pressable style={s.back} onPress={() => setPrivacyOpen(false)} />
