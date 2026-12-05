@@ -22,13 +22,13 @@ let uid = 0;
 
 function restyle(m) {
   const set = (id, p, v) => m.getLayer(id) && m.setPaintProperty(id, p, v);
-  set('background', 'background-color', '#0A0C0E');
-  set('water', 'fill-color', '#0B2A30'); set('landuse_park', 'fill-color', '#0F1F1A');
-  set('highway_minor', 'line-color', '#1E2328'); set('highway_major_inner', 'line-color', '#262C33');
+  set('background', 'background-color', '#000000');
+  set('water', 'fill-color', '#0B0D10'); set('landuse_park', 'fill-color', '#060807'); set('landuse_residential', 'fill-opacity', 0);
+  set('highway_minor', 'line-color', '#1A1C20'); set('highway_major_inner', 'line-color', '#24272C'); set('highway_major_casing', 'line-color', '#2C3036');
   if (m.getLayer('building')) {
     m.setLayoutProperty('building', 'visibility', 'none');
     m.addLayer({ id: 'b3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14, paint: {
-      'fill-extrusion-color': '#181D23', 'fill-extrusion-opacity': 0.9,
+      'fill-extrusion-color': '#0D0F12', 'fill-extrusion-opacity': 0.9,
       'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0] } });
   }
 }

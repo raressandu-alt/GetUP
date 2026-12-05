@@ -39,9 +39,9 @@ export const cardinal = b => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.r
 
 // ---------- economy (demo values — real amounts depend on provider deals) ----------
 export const PROVIDERS = {
-  claude: { name: 'Claude', org: 'Anthropic', color: '#E8875B', glyph: '✳', kind: 'usage credits', fmt: n => `${Math.round(n).toLocaleString()} credits` },
-  openai: { name: 'OpenAI', org: 'OpenAI', color: '#EDEDED', glyph: '◍', kind: 'API credit', fmt: n => `$${n.toFixed(2)}` },
-  gemini: { name: 'Gemini', org: 'Google', color: '#7AA7FF', glyph: '✦', kind: 'API credit', fmt: n => `$${n.toFixed(2)}` },
+  claude: { name: 'Claude', org: 'Anthropic', color: '#E8875B', kind: 'usage credits', fmt: n => `${Math.round(n).toLocaleString()} credits` },
+  openai: { name: 'OpenAI', org: 'OpenAI', color: '#EDEDED', kind: 'API credit', fmt: n => `$${n.toFixed(2)}` },
+  gemini: { name: 'Gemini', org: 'Google', color: '#7AA7FF', kind: 'API credit', fmt: n => `$${n.toFixed(2)}` },
 };
 const BASE = { claude: 100, openai: 0.5, gemini: 0.5 };
 export const RARITY = [
@@ -60,15 +60,15 @@ const SPOTS = [
   { text: 'by a lamp post or a tree', elev: [0, 10] },
 ];
 export const CATS = [
-  { id: 'pothole', label: 'Pothole', icon: '🕳️' },
-  { id: 'road_damage', label: 'Road damage', icon: '🛣️' },
-  { id: 'construction', label: 'Construction', icon: '🚧' },
-  { id: 'closure', label: 'Closure', icon: '⛔' },
-  { id: 'sidewalk_obstacle', label: 'Sidewalk block', icon: '🚷' },
-  { id: 'debris', label: 'Debris', icon: '🪵' },
-  { id: 'flooding', label: 'Flooding', icon: '🌊' },
-  { id: 'snow_ice', label: 'Snow / ice', icon: '🧊' },
-  { id: 'event', label: 'Event / crowd', icon: '🎪' },
+  { id: 'pothole', label: 'Pothole' },
+  { id: 'road_damage', label: 'Road damage' },
+  { id: 'construction', label: 'Construction' },
+  { id: 'closure', label: 'Closure' },
+  { id: 'sidewalk_obstacle', label: 'Sidewalk block' },
+  { id: 'debris', label: 'Debris' },
+  { id: 'flooding', label: 'Flooding' },
+  { id: 'snow_ice', label: 'Snow / ice' },
+  { id: 'event', label: 'Event / crowd' },
 ];
 export const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
 export const DEMO_START = { latitude: 37.7596, longitude: -122.4269 }; // Dolores Park, SF
@@ -129,6 +129,7 @@ export const DEFAULTS = {
   wallet: { claude: 0, openai: 0, gemini: 0 },
   history: [], collected: [], obs: [], xp: 0, explored: 0,
   consent: { observe: false, commercial: false, decided: false },
+  vibrations: true,
 };
 export async function loadAll() {
   const out = { ...DEFAULTS };

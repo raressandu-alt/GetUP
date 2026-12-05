@@ -69,21 +69,21 @@ def tree(x, y, h, r, name):
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.delete(type='VERT'); bpy.ops.object.mode_set(mode='OBJECT')
     so = c.modifiers.new('s', 'SOLIDIFY'); so.thickness = .06
     bpy.ops.object.shade_smooth(); add(c, mat(name + 'c', hexc('#4A3328'), .7))
-tree(-1.75, 1.0, 1.15, .75, 'tl'); tree(1.85, 1.1, 1.55, .9, 'tr')
+tree(-2.2, 1.45, 1.15, .7, 'tl'); tree(2.2, 1.5, 1.55, .8, 'tr')
 
 # --- credit token (like a race medal): capsule with "500"
-bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1, location=(0.35, -0.35, 0.5))
+bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1, location=(0.45, -0.05, 0.5))
 tok = bpy.context.object; tok.scale = (.34, .1, .48); bpy.ops.object.transform_apply(scale=True)
 bpy.ops.object.shade_smooth(); add(tok, mat('token', hexc('#C9C6D0'), .25, .9))
 tok.rotation_euler = (math.radians(-8), 0, math.radians(-10))
-bpy.ops.object.text_add(location=(0.35, -0.43, 0.48), rotation=(math.radians(82), 0, math.radians(-10)))
+bpy.ops.object.text_add(location=(0.45, -0.13, 0.48), rotation=(math.radians(82), 0, math.radians(-10)))
 tx = bpy.context.object; tx.location.y = -0.45; tx.data.body = '500'; tx.data.align_x = 'CENTER'; tx.data.align_y = 'CENTER'
 tx.data.size = .26; tx.data.extrude = .012; add(tx, mat('txt', hexc('#15161A'), .4))
 
 # --- bottle
-bpy.ops.mesh.primitive_cylinder_add(radius=.09, depth=.5, location=(1.7, -0.2, .25))
+bpy.ops.mesh.primitive_cylinder_add(radius=.09, depth=.5, location=(1.2, 0.05, .25))
 bt = bpy.context.object; bevel(bt, .03); add(bt, mat('bottle', hexc('#F07A22'), .35))
-bpy.ops.mesh.primitive_cylinder_add(radius=.06, depth=.07, location=(1.7, -0.2, .535))
+bpy.ops.mesh.primitive_cylinder_add(radius=.06, depth=.07, location=(1.2, 0.05, .535))
 add(bpy.context.object, mat('cap', hexc('#F2EEE8'), .5))
 
 # --- bunny (Higgsfield / Meshy GLB)
@@ -96,7 +96,7 @@ bpy.context.view_layer.update()
 pts = [o.matrix_world @ Vector(c) for o in objs if o.type == 'MESH' for c in o.bound_box]
 minz = min(p.z for p in pts); maxz = max(p.z for p in pts)
 cx = (min(p.x for p in pts) + max(p.x for p in pts)) / 2; cy = (min(p.y for p in pts) + max(p.y for p in pts)) / 2
-s = 1.95 / (maxz - minz)
+s = 1.25 / (maxz - minz)
 for o in objs:
     if o.parent == root: o.location -= Vector((cx, cy, minz))
 root.scale = (s, s, s)
@@ -144,10 +144,26 @@ def q(c): return (0 if c[1] < cym else 2) + (0 if c[0] < cxm else 1) if c[1] < c
 order = sorted(corners, key=lambda c: (0 if c[1] < cym and c[0] < cxm else 1 if c[1] < cym else 2 if c[0] >= cxm else 3))
 json.dump({'w': sc.render.resolution_x, 'h': sc.render.resolution_y, 'corners': order}, open(os.path.join(OUT, 'screen.json'), 'w'), indent=1)
 
-# --- one frame per onboarding slide: bunny walks around the stage
-POSES = [(-1.45, -0.6, 22), (1.4, -0.5, -30), (-0.15, -1.25, 0), (-1.6, -0.15, 38), (1.5, -0.8, -42)]
-for i, (x, y, rz) in enumerate(POSES):
-    root.location = (x, y, 0); root.rotation_euler = (0, 0, math.radians(rz))
-    sc.render.filepath = os.path.join(OUT, f'stage_{i}.png')
-    bpy.ops.render.render(write_still=True)
+# --- running loop: bunny hops laps around the phone (seamless loop)
+N = 72
+sc.frame_start, sc.frame_end = 1, N
+sc.render.fps = 24
+sc.render.resolution_x = sc.render.resolution_y = 640
+sc.render.image_settings.file_format = 'WEBP'; sc.render.image_settings.color_mode = 'RGBA'; sc.render.image_settings.quality = 82
+CX, CY, RX, RY, HOPS = 0.0, 0.25, 2.0, 1.08, 9
+for f in range(N + 1):
+    t = f / N; a = -math.pi / 2 + 2 * math.pi * t           # start front-centre, run counter-clockwise
+    x, y = CX + RX * math.cos(a), CY + RY * math.sin(a)
+    dx, dy = -RX * math.sin(a), RY * math.cos(a)             # tangent = facing direction
+    ph = (t * HOPS) % 1.0
+    hop = math.sin(math.pi * ph)
+    root.location = (x, y, 0.32 * hop)
+    face = math.atan2(dy, dx) - math.pi / 2                  # Meshy model faces +Y
+    root.rotation_euler = (math.radians(12) * hop, 0, face)
+    sq = 1 - 0.12 * (1 - hop) ** 4                           # squash on landing
+    root.scale = (s * (2 - sq), s * (2 - sq), s * sq)
+    for prop in ('location', 'rotation_euler', 'scale'):
+        root.keyframe_insert(prop, frame=f + 1)
+sc.render.filepath = os.path.join(OUT, 'run_')
+bpy.ops.render.render(animation=True)
 print('DONE', order)

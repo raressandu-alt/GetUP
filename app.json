@@ -8,11 +8,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A0B0D",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#07181B"
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.getup.hunt",
@@ -58,6 +53,14 @@
         {
           "cameraPermission": "The camera is used live during a hunt to find hidden rewards. Nothing is recorded.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "backgroundColor": "#07181B"
         }
       ]
     ],

@@ -1,9 +1,11 @@
-// Main experience: native 3D map → reward zone → hunt → reveal. Plus wallet, privacy, street reports.
+// Main experience: black map with pink reward circles -> zone -> camera hunt -> reveal. Plus wallet, privacy, street reports.
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { View, Text, Pressable, StyleSheet, Modal, ScrollView, Switch, Share, Linking, Animated, Platform, Image } from 'react-native';
 import MapView, { Marker, Circle, Polyline } from 'react-native-maps';
 import * as Location from 'expo-location';
-import * as Haptics from 'expo-haptics';
+import { HapticsManager } from './haptics';
+import { createZoneTracker } from './zone';
+import { IconLocate, IconFlag, IconGear, IconClose, IconArrow, IconCamera } from './icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, ANDROID_MAP_STYLE } from './theme';
 import {
@@ -11,16 +13,19 @@ import {
 } from './core';
 import Hunt from './Hunt';
 
-const Orb = ({ z, size = 36, sel }) => {
+// small target in the middle of a pink circle (map) / provider dot (lists)
+const Target = ({ sel }) => (
+  <View style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: sel ? 22 : 18, height: sel ? 22 : 18, borderRadius: 11, borderWidth: 2, borderColor: '#fff', backgroundColor: 'rgba(10,11,13,0.85)', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: sel ? C.acc : '#fff' }} />
+    </View>
+  </View>
+);
+const Orb = ({ z, size = 36 }) => {
   const p = PROVIDERS[z.provider], r = RAR[z.rarity];
   return (
-    <View style={{ width: size + 14, height: size + 14, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{
-        width: size, height: size, borderRadius: size / 2, backgroundColor: p.color, alignItems: 'center', justifyContent: 'center',
-        borderWidth: sel ? 3 : 2, borderColor: sel ? C.acc : r.color, shadowColor: r.color, shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 },
-      }}>
-        <Text style={{ fontSize: size * 0.48, color: '#111', fontFamily: F.d8 }}>{p.glyph}</Text>
-      </View>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: 'rgba(255,95,162,0.25)', borderWidth: 2, borderColor: C.acc, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.36, height: size * 0.36, borderRadius: size, backgroundColor: p.color, borderWidth: 2, borderColor: r.color }} />
     </View>
   );
 };
@@ -37,9 +42,9 @@ function Sheet({ children, onClose }) {
     </Modal>
   );
 }
-const Btn = ({ title, onPress, go, ghost, disabled, style }) => (
+const Btn = ({ title, onPress, go, ghost, disabled, style, icon }) => (
   <Pressable disabled={disabled} onPress={onPress} style={({ pressed }) => [s.btn, go && s.btnGo, ghost && s.btnGhost, disabled && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.98 }] }, style]}>
-    <Text style={[s.btnT, go && { color: C.ink }]}>{title}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{icon}<Text style={[s.btnT, go && { color: C.ink }]}>{title}</Text></View>
   </Pressable>
 );
 
@@ -57,7 +62,11 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
   const [modal, setModal] = useState(null); // 'wallet' | 'report'
   const [toast, setToast] = useState(null);
   const [freezeMarkers, setFreezeMarkers] = useState(false);
-  const posRef = useRef(null), genRef = useRef(null), inZoneRef = useRef(null), walkRef = useRef(null), poisRef = useRef([]);
+  const tracker = useRef(createZoneTracker()).current;
+  const [insideId, setInsideId] = useState(null);
+  const huntRef = useRef(null);
+  useEffect(() => { huntRef.current = hunt; }, [hunt]);
+  const posRef = useRef(null), genRef = useRef(null), walkRef = useRef(null), poisRef = useRef([]);
   const collected = useMemo(() => new Set(data.collected), [data.collected]);
   const sel = zones.find(z => z.id === selId) || null;
 
@@ -80,7 +89,7 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
     if (prev) { const d = dist(prev, p); if (d > 1 && d < 60) setData(dd => { const e = dd.explored + d; save('explored', Math.round(e)); return { ...dd, explored: e }; }); }
     setDriving(!sim && speed != null && speed > 7); // ~25 km/h → probably in a vehicle
     if (!genRef.current || dist(genRef.current, p) > 450) regen(p);
-    if (!prev) map.current?.animateCamera({ center: p, pitch: 50, heading: 0, altitude: 900, zoom: 16.2 }, { duration: 1600 });
+    if (!prev) map.current?.animateCamera({ center: p, pitch: 0, heading: 0, altitude: 1400, zoom: 15.6 }, { duration: 1600 });
   }, [regen, setData]);
 
   // --- GPS
@@ -96,28 +105,31 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
     return () => { alive = false; sub?.remove(); };
   }, [demo]);
 
-  // --- geofence
+  // --- geofence: hysteresis (enter at R, leave at R+10 m) + cooldown live in zone.js
+  useEffect(() => { HapticsManager.setEnabled(data.vibrations !== false); }, [data.vibrations]);
   useEffect(() => {
     if (!pos) return;
-    const inside = zones.find(z => !collected.has(z.id) && dist(pos, z.center) <= z.radius);
-    const id = inside?.id || null;
-    if (id && id !== inZoneRef.current) {
-      say("You're close. Start looking.");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      setSelId(id);
+    const { inside, events } = tracker.update(pos, zones.filter(z => !collected.has(z.id)));
+    for (const e of events) {
+      if (e.type === 'enter') {
+        HapticsManager.zoneEnter(); say("You're in the pink circle. Open the camera."); setSelId(e.zone.id);
+      } else {
+        HapticsManager.zoneExit();
+        if (huntRef.current && huntRef.current.id === e.zone.id) { setHunt(null); say('You left the zone. Camera closed.'); }
+        else say('You left the zone.');
+      }
     }
-    inZoneRef.current = id;
+    setInsideId(inside?.id || null);
   }, [pos, zones, collected]);
 
   // markers: render live briefly, then freeze for performance
   useEffect(() => { setFreezeMarkers(false); const t = setTimeout(() => setFreezeMarkers(true), 700); return () => clearTimeout(t); }, [zones, selId, data.collected, data.obs]);
 
   const select = (id) => {
-    setSelId(id); Haptics.selectionAsync();
+    setSelId(id); HapticsManager.select();
     const z = zones.find(q => q.id === id);
     if (z && pos) {
-      map.current?.fitToCoordinates([pos, z.center], { edgePadding: { top: 140, bottom: 360, left: 70, right: 70 }, animated: true });
-      setTimeout(() => map.current?.animateCamera({ pitch: 45, heading: bearing(pos, z.center) }, { duration: 900 }), 650);
+      map.current?.fitToCoordinates([pos, z.center], { edgePadding: { top: 160, bottom: 200, left: 70, right: 70 }, animated: true });
     }
   };
   const walkTo = (target) => {
@@ -148,8 +160,8 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
       observed_at: new Date().toISOString(), source: 'getup-app/0.1', demo, consent: { commercial: data.consent.commercial },
     };
     patch({ obs: [...data.obs, o], xp: data.xp + 15 });
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setModal(null); say(`${CAT[category].label} logged · +15 XP`);
+    HapticsManager.success();
+    setModal(null); say(`${CAT[category].label} logged. +15 XP`);
   };
   const openReport = () => {
     if (!data.consent.observe) { setPrivacyOpen('report'); return; }
@@ -165,9 +177,10 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
     <View style={{ flex: 1, backgroundColor: C.ink }}>
       <MapView
         ref={map} style={StyleSheet.absoluteFill}
-        initialCamera={{ center: DEMO_START, pitch: 50, heading: 0, altitude: 1200, zoom: 15.5 }}
-        userInterfaceStyle="dark" customMapStyle={Platform.OS === 'android' ? ANDROID_MAP_STYLE : undefined}
-        showsBuildings showsPointsOfInterest={false} showsCompass={false} toolbarEnabled={false} pitchEnabled rotateEnabled
+        initialCamera={{ center: DEMO_START, pitch: 0, heading: 0, altitude: 1600, zoom: 15.3 }}
+        userInterfaceStyle="dark" mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
+        customMapStyle={Platform.OS === 'android' ? ANDROID_MAP_STYLE : undefined}
+        showsBuildings={false} showsPointsOfInterest={false} showsCompass={false} toolbarEnabled={false} pitchEnabled={false} rotateEnabled
         onPress={e => {
           if (e.nativeEvent.action === 'marker-press') return;
           if (demo) { clearInterval(walkRef.current); updatePos(e.nativeEvent.coordinate, 5, 0, true); }
@@ -178,9 +191,9 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
           const r = RAR[z.rarity], on = z.id === selId;
           return (
             <React.Fragment key={z.id}>
-              <Circle center={z.center} radius={z.radius} strokeColor={r.color + (on ? 'F0' : '80')} fillColor={r.color + (on ? '30' : '12')} strokeWidth={on ? 2 : 1} lineDashPattern={[4, 6]} />
+              <Circle center={z.center} radius={z.radius} strokeColor={on ? '#FF8CC0' : 'rgba(255,95,162,0.9)'} fillColor={on ? 'rgba(255,95,162,0.55)' : 'rgba(255,95,162,0.38)'} strokeWidth={on ? 2.5 : 1.5} />
               <Marker coordinate={z.center} anchor={{ x: 0.5, y: 0.5 }} onPress={() => select(z.id)} tracksViewChanges={!freezeMarkers} zIndex={on ? 999 : RARITY.indexOf(r)}>
-                <Orb z={z} sel={on} size={on ? 42 : 34} />
+                <Target sel={on} />
               </Marker>
             </React.Fragment>
           );
@@ -188,7 +201,7 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         {sel && pos && <Polyline coordinates={[pos, sel.center]} strokeColor={C.acc} strokeWidth={3.5} lineDashPattern={[2, 8]} />}
         {data.obs.map(o => (
           <Marker key={o.id} coordinate={{ latitude: o.lat, longitude: o.lng }} title={CAT[o.category]?.label} description={new Date(o.observed_at).toLocaleString()} tracksViewChanges={!freezeMarkers}>
-            <View style={s.obsPin}><Text style={{ fontSize: 12 }}>{CAT[o.category]?.icon}</Text></View>
+            <View style={s.obsPin} />
           </Marker>
         ))}
         {pos && <Circle center={pos} radius={Math.max(5, acc || 10)} strokeWidth={0} fillColor="rgba(255,95,162,0.12)" />}
@@ -200,82 +213,50 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         <View style={s.brand}><Text style={s.brandT}>get<Text style={{ color: C.acc }}>up!</Text></Text></View>
         <Pressable style={s.pill} onPress={() => setModal('wallet')}>
           <View style={s.lvl}><Text style={s.lvlT}>LV {lvl}</Text></View>
-          <Text style={s.pillT}>{data.history.length ? `✳ ${Math.round(data.wallet.claude).toLocaleString()} · $${(data.wallet.openai + data.wallet.gemini).toFixed(2)}` : 'Wallet'}</Text>
+          <Text style={s.pillT}>{data.history.length ? `${Math.round(data.wallet.claude).toLocaleString()} cr / $${(data.wallet.openai + data.wallet.gemini).toFixed(2)}` : 'Wallet'}</Text>
         </Pressable>
       </View>
-      {demo && <View style={[s.demo, { top: ins.top + 60 }]}><Text style={s.demoT}>DEMO · tap the map to teleport</Text></View>}
+      {demo && <View style={[s.demo, { top: ins.top + 60 }]}><Text style={s.demoT}>DEMO - tap the map to teleport</Text></View>}
       <View style={[s.fabs, { top: ins.top + 64 }]}>
-        <Pressable style={s.fab} onPress={() => pos && map.current?.animateCamera({ center: pos, pitch: 50, heading: 0, altitude: 900, zoom: 16.2 }, { duration: 800 })}><Text style={s.fabT}>◎</Text></Pressable>
-        <Pressable style={s.fab} onPress={openReport}><Text style={s.fabT}>⚑</Text></Pressable>
-        <Pressable style={s.fab} onPress={() => setPrivacyOpen(true)}><Text style={s.fabT}>⛨</Text></Pressable>
+        <Pressable style={s.fab} onPress={() => pos && map.current?.animateCamera({ center: pos, pitch: 0, heading: 0, altitude: 1100, zoom: 16 }, { duration: 800 })}><IconLocate /></Pressable>
+        <Pressable style={s.fab} onPress={openReport}><IconFlag /></Pressable>
+        <Pressable style={s.fab} onPress={() => setModal('settings')}><IconGear /></Pressable>
       </View>
       {toast && <View style={[s.toast, { top: ins.top + 110 }]} pointerEvents="none"><Text style={s.toastT}>{toast}</Text></View>}
 
-      {/* bottom sheet */}
-      <View style={[s.sheet, { paddingBottom: ins.bottom + 14 }]}>
-        <View style={s.grab} />
-        {!pos ? (
-          <>
-            <Text style={s.h2}>Finding you…</Text>
-            <Text style={s.muted}>Waiting for GPS.</Text>
-            <Btn ghost title="Use demo mode" onPress={() => setDemo(true)} />
-          </>
-        ) : sel && !collected.has(sel.id) ? (() => {
-          const p = PROVIDERS[sel.provider], r = RAR[sel.rarity], d = dist(pos, sel.center), inside = d <= sel.radius;
-          const toZone = Math.max(0, d - sel.radius);
-          return (
-            <>
-              <View style={s.cardHead}>
-                <Orb z={sel} size={50} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[s.rar, { color: r.color }]}>{r.label} · {p.name}</Text>
-                  <Text style={s.amt}>{p.fmt(sel.amount)}</Text>
-                  <Text style={[s.muted, { marginTop: 0, fontSize: 13 }]}>{p.org} {p.kind}</Text>
-                </View>
-                <Pressable style={s.x} onPress={() => setSelId(null)}><Text style={{ color: '#fff' }}>✕</Text></Pressable>
-              </View>
-              <View style={s.stats}>
-                <View style={s.stat}><Text style={s.statB}>{inside ? 'IN' : fmtDist(toZone)}</Text><Text style={s.statS}>{inside ? 'search zone' : 'to the zone'}</Text></View>
-                <View style={s.stat}><Text style={s.statB}>{inside ? 0 : Math.max(1, Math.round(toZone / 80))} min</Text><Text style={s.statS}>walk</Text></View>
-                <View style={s.stat}><Text style={s.statB}>{sel.radius} m</Text><Text style={s.statS}>search radius</Text></View>
-              </View>
-              <Text style={s.spot}>{sel.poi ? `Near ${sel.poi}. ` : ''}Hidden {sel.spot.text}. The exact spot appears only in the zone.</Text>
-              {driving ? <View style={s.danger}><Text style={s.dangerT}>You're moving fast. Hunts pause in vehicles. Never hunt while driving.</Text></View>
-                : inside ? <Btn go title="You're close. Start looking →" onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); setHunt(sel); }} />
-                : demo ? <Btn go title="Walk me there (demo)" onPress={() => walkTo(sel.center)} />
-                : <Btn go title="Walking route ↗" onPress={() => Linking.openURL(Platform.OS === 'ios'
-                    ? `http://maps.apple.com/?daddr=${sel.center.latitude},${sel.center.longitude}&dirflg=w`
-                    : `https://www.google.com/maps/dir/?api=1&destination=${sel.center.latitude},${sel.center.longitude}&travelmode=walking`)} />}
-            </>
-          );
-        })() : (
-          <>
-            <Text style={s.h2}>Out of credits? <Text style={{ color: C.acc }}>Get up.</Text></Text>
-            <Text style={s.muted}>{near.filter(n => n.d < 1000).length} rewards hidden within 1 km of you.</Text>
-            {near.slice(0, 3).map(({ z, d }) => {
-              const p = PROVIDERS[z.provider], r = RAR[z.rarity];
-              return (
-                <Pressable key={z.id} style={s.row} onPress={() => select(z.id)}>
-                  <Orb z={z} size={32} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.rowT}>{p.fmt(z.amount)} <Text style={{ color: r.color, fontSize: 12 }}>· {r.label}</Text></Text>
-                    <Text style={s.rowS} numberOfLines={1}>{p.name} {p.kind}{z.poi ? ` · near ${z.poi}` : ''}</Text>
-                  </View>
-                  <Text style={s.rowD}>{fmtDist(d)}</Text>
-                </Pressable>
-              );
-            })}
-          </>
-        )}
-      </View>
+      {/* one button: live inside a pink circle, unavailable outside */}
+      {(() => {
+        const zone = zones.find(z => z.id === insideId && !collected.has(z.id));
+        const ready = !!zone && !driving && !!pos;
+        return (
+          <View style={[s.cta, { bottom: ins.bottom + 22 }]} pointerEvents="box-none">
+            {!pos && <Text style={s.ctaNote}>Finding you...</Text>}
+            {pos && driving && <Text style={s.ctaNote}>Hunts pause while you're in a vehicle</Text>}
+            <Pressable
+              disabled={!ready}
+              onPress={() => { HapticsManager.select(); setHunt(zone); }}
+              style={({ pressed }) => [s.ctaBtn, !ready && s.ctaOff, pressed && { transform: [{ scale: 0.97 }] }]}
+            >
+              <Text style={[s.ctaT, !ready && s.ctaTOff]}>Start searching!</Text>
+            </Pressable>
+          </View>
+        );
+      })()}
 
-      {hunt && <Modal animationType="fade" onRequestClose={() => setHunt(null)}>
+      {hunt && <Modal animationType="fade" onRequestClose={() => setHunt(null)} supportedOrientations={['portrait']}>
         <Hunt zone={hunt} getPos={() => posRef.current} onExit={() => setHunt(null)} onFound={found} onReport={openReport} />
       </Modal>}
 
       {reveal && <Reveal {...reveal} onClose={() => setReveal(null)} onWallet={() => { setReveal(null); setModal('wallet'); }} />}
 
       {modal === 'wallet' && <Sheet onClose={() => setModal(null)}><Wallet data={data} /><Btn ghost title="Close" onPress={() => setModal(null)} /></Sheet>}
+      {modal === 'settings' && <Sheet onClose={() => setModal(null)}>
+        <Text style={s.h3}>Settings</Text>
+        <View style={s.toggle}><View style={{ flex: 1 }}><Text style={s.togT}>Vibrations</Text><Text style={s.fine}>Zone enter / exit, the glowing dot, finds</Text></View>
+          <Switch value={data.vibrations !== false} onValueChange={v => { patch({ vibrations: v }); HapticsManager.setEnabled(v); if (v) HapticsManager.objectPlaced(); }} trackColor={{ true: C.acc }} /></View>
+        <Btn title="Privacy & street data" onPress={() => { setModal(null); setTimeout(() => setPrivacyOpen(true), 300); }} />
+        <Btn ghost title="Close" onPress={() => setModal(null)} />
+      </Sheet>}
       {modal === 'report' && <Sheet onClose={() => setModal(null)}><Report onSubmit={submitObs} onCancel={() => setModal(null)} /></Sheet>}
       {privacyOpen && <Sheet onClose={() => setPrivacyOpen(false)}>
         <Privacy data={data} patch={patch} fromReport={privacyOpen === 'report'} onDone={(c) => { setPrivacyOpen(false); say('Preferences saved'); if (privacyOpen === 'report' && c.observe) setTimeout(() => setModal('report'), 400); }} />
@@ -330,7 +311,7 @@ function Wallet({ data }) {
       <View style={s.xpbar}><View style={{ height: '100%', width: `${Math.round((data.xp - a) / (b - a) * 100)}%`, backgroundColor: C.acc }} /></View>
       <Text style={s.fine}>{b - data.xp} XP to level {l + 1}</Text>
       <View style={s.grid3}>{Object.entries(PROVIDERS).map(([k, p]) => (
-        <View key={k} style={s.tile}><Text style={[s.tileI, { color: p.color }]}>{p.glyph} {p.name}</Text><Text style={s.tileB}>{p.fmt(data.wallet[k])}</Text></View>))}</View>
+        <View key={k} style={s.tile}><Text style={[s.tileI, { color: p.color }]}>{p.name}</Text><Text style={s.tileB}>{p.fmt(data.wallet[k])}</Text></View>))}</View>
       <View style={s.grid3}>
         <View style={s.tile}><Text style={s.tileI}>Finds</Text><Text style={s.tileB}>{data.history.length}</Text></View>
         <View style={s.tile}><Text style={s.tileI}>Explored</Text><Text style={s.tileB}>{fmtDist(data.explored)}</Text></View>
@@ -351,8 +332,8 @@ function Report({ onSubmit, onCancel }) {
       <Text style={s.h3}>What do you see?</Text>
       <Text style={s.muted}>Saved: the label, your location and the time. No photo.</Text>
       <View style={s.cats}>{CATS.map(c => (
-        <Pressable key={c.id} onPress={() => { setCat(c.id); Haptics.selectionAsync(); }} style={[s.cat, cat === c.id && s.on]}>
-          <Text style={{ fontSize: 22 }}>{c.icon}</Text><Text style={s.catT}>{c.label}</Text>
+        <Pressable key={c.id} onPress={() => { setCat(c.id); HapticsManager.select(); }} style={[s.cat, cat === c.id && s.on]}>
+          <Text style={s.catT}>{c.label}</Text>
         </Pressable>))}</View>
       <View style={s.seg}><Text style={s.muted}>Severity</Text>{['Low', 'Medium', 'High'].map((t, k) => (
         <Pressable key={t} onPress={() => setSev(k + 1)} style={[s.segB, sev === k + 1 && s.on]}><Text style={s.segT}>{t}</Text></Pressable>))}</View>
@@ -401,6 +382,12 @@ const s = StyleSheet.create({
   fabT: { color: C.text, fontSize: 19 },
   toast: { position: 'absolute', alignSelf: 'center', backgroundColor: C.acc, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 12, maxWidth: '88%' },
   toastT: { color: C.ink, fontFamily: F.d8, fontSize: 15, textAlign: 'center' },
+  cta: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  ctaBtn: { minWidth: 280, paddingHorizontal: 44, height: 64, borderRadius: 32, backgroundColor: C.acc, alignItems: 'center', justifyContent: 'center', shadowColor: C.acc, shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  ctaOff: { backgroundColor: '#3A3D44', shadowOpacity: 0, elevation: 0 },
+  ctaT: { color: '#fff', fontFamily: F.d8, fontSize: 24, letterSpacing: -0.5 },
+  ctaTOff: { color: 'rgba(255,255,255,0.35)' },
+  ctaNote: { color: C.muted, fontFamily: F.d7, fontSize: 13, marginBottom: 10, backgroundColor: 'rgba(10,11,13,0.8)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.panel, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: C.line, paddingHorizontal: 18, paddingTop: 10 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, alignSelf: 'center', marginBottom: 12 },
   h2: { color: C.text, fontFamily: F.d8, fontSize: 27, letterSpacing: -0.8 },

@@ -1,5 +1,5 @@
 // Welcome & get-started carousel (layout after Any Distance's welcome screen):
-// teal glow · logo badge · Blender-rendered 3D stage with the bunny · title · dots · white "Start →" pill.
+// teal glow, logo badge, Blender-rendered stage with the bunny running laps, title, dots, white Start pill.
 // The phone on the stage has a transparent screen; a live native map sits behind it.
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Image, Pressable, Animated, PanResponder, StyleSheet, useWindowDimensions, Platform } from 'react-native';
@@ -11,16 +11,24 @@ import { C, F, ANDROID_MAP_STYLE } from './theme';
 import { offset, DEMO_START } from './core';
 import SCREEN from '../assets/stage/screen.json';
 
-const STAGES = [
-  require('../assets/stage/stage_0.png'), require('../assets/stage/stage_1.png'), require('../assets/stage/stage_2.png'),
-  require('../assets/stage/stage_3.png'), require('../assets/stage/stage_4.png'),
-];
+import FRAMES from '../assets/stage/frames';
+import { IconArrow } from './icons';
+
+// Plays the Blender loop. All frames stay mounted (decoded once) and only the current one is visible,
+// which avoids the flicker of swapping an Image source every frame.
+function RunningStage({ size }) {
+  const [f, setF] = useState(0);
+  useEffect(() => { const iv = setInterval(() => setF(x => (x + 1) % FRAMES.length), 1000 / 24); return () => clearInterval(iv); }, []);
+  return FRAMES.map((src, k) => (
+    <Image key={k} source={src} style={[StyleSheet.absoluteFill, { width: size, height: size, opacity: k === f ? 1 : 0 }]} resizeMode="contain" fadeDuration={0} />
+  ));
+}
 
 const SLIDES = [
   { a: 'Out of credits?', b: 'Get up.', p: 'Claude, OpenAI and Gemini credits are hidden all around your city.' },
   { a: 'Walk into', b: 'the zone', p: 'Pick a reward on the map. The exact spot stays secret until you get there.' },
-  { a: 'Hunt it with', b: 'your camera', p: 'Aim and zoom. Your phone buzzes harder the closer you get.' },
-  { a: "Collect'em all", b: 'Common → Legendary', p: 'Fill your wallet, level up, then get back to building.' },
+  { a: 'Step into a', b: 'pink circle', p: 'Open the camera, scan around, find the small glowing dot. Your phone vibrates when it is on screen.' },
+  { a: "Collect'em all", b: 'Common to Legendary', p: 'Fill your wallet, level up, then get back to building.' },
   { a: 'Map your city', b: 'while you hunt', p: 'Optional: flag potholes, construction and closures. No photos are stored.' },
 ];
 
@@ -60,7 +68,6 @@ export default function Onboarding({ onDone, onPrivacy, onSafety }) {
   const { width, height } = useWindowDimensions();
   const ins = useSafeAreaInsets();
   const [i, setI] = useState(0);
-  const fades = useRef(STAGES.map((_, k) => new Animated.Value(k === 0 ? 1 : 0))).current;
   const text = useRef(new Animated.Value(1)).current;
   const iRef = useRef(0);
 
@@ -69,7 +76,6 @@ export default function Onboarding({ onDone, onPrivacy, onSafety }) {
     if (n === iRef.current) return;
     Haptics.selectionAsync();
     Animated.parallel([
-      ...fades.map((f, k) => Animated.timing(f, { toValue: k === n ? 1 : 0, duration: 450, useNativeDriver: true })),
       Animated.sequence([
         Animated.timing(text, { toValue: 0, duration: 120, useNativeDriver: true }),
         Animated.timing(text, { toValue: 1, duration: 320, useNativeDriver: true }),
@@ -106,11 +112,9 @@ export default function Onboarding({ onDone, onPrivacy, onSafety }) {
       <View style={{ width: stage, height: stage, alignSelf: 'center' }}>
         <View style={[s.hole, hole]}>
           <MiniMap />
-          <View style={s.holeCard}><Text style={s.holeT}>✳ LEGENDARY</Text><Text style={s.holeD}>640 m</Text></View>
+          <View style={s.holeCard}><Text style={s.holeT}>LEGENDARY</Text><Text style={s.holeD}>640 m</Text></View>
         </View>
-        {STAGES.map((src, k) => (
-          <Animated.Image key={k} source={src} style={[StyleSheet.absoluteFill, { width: stage, height: stage, opacity: fades[k] }]} resizeMode="contain" />
-        ))}
+        <RunningStage size={stage} />
       </View>
 
       <View style={[s.copy, { paddingBottom: ins.bottom + 14 }]}>
@@ -122,7 +126,7 @@ export default function Onboarding({ onDone, onPrivacy, onSafety }) {
           {SLIDES.map((_, k) => <Pressable key={k} onPress={() => go(k)} hitSlop={8}><View style={[s.dotI, k === i && s.dotOn]} /></Pressable>)}
         </View>
         <Pressable onPress={() => (last ? onDone(false) : go(i + 1))} style={({ pressed }) => [s.start, pressed && { transform: [{ scale: 0.96 }] }]}>
-          <Text style={s.startT}>{last ? 'Get up' : 'Start'}</Text><Text style={s.arrow}>→</Text>
+          <Text style={s.startT}>{last ? 'Get up' : 'Start'}</Text><IconArrow color={C.ink} size={24} sw={2.6} />
         </Pressable>
         {last ? <Pressable onPress={() => onDone(true)} hitSlop={8}><Text style={s.small}>No GPS? Try demo mode</Text></Pressable> : <View style={{ height: 22 }} />}
         <View style={s.legal}>
