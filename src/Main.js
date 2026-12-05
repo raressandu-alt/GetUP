@@ -1,7 +1,7 @@
 // Main experience: black map with pink reward circles -> zone -> camera hunt -> reveal. Plus wallet, privacy, street reports.
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { View, Text, Pressable, StyleSheet, Modal, ScrollView, Switch, Share, Linking, Animated, Platform, Image, TextInput } from 'react-native';
-import MapView, { Circle, Polyline } from 'react-native-maps';
+import WebMap from './WebMap';
 import * as Location from 'expo-location';
 import { HapticsManager } from './haptics';
 import { createZoneTracker } from './zone';
@@ -14,7 +14,7 @@ import {
 import Hunt from './Hunt';
 import SpinningCoin from './Coin';
 
-const BUILD = 'map-revert-5';   // shown on the map so we can tell which update the phone runs
+const BUILD = 'webmap-6';   // shown on the map so we can tell which update the phone runs
 
 // small target in the middle of a pink circle (map) / provider dot (lists)
 const Target = ({ sel }) => (
@@ -73,7 +73,6 @@ const Btn = ({ title, onPress, go, ghost, disabled, style, icon }) => (
 export default function Main({ data, setData, startDemo, privacyOpen, setPrivacyOpen }) {
   const ins = useSafeAreaInsets();
   const map = useRef(null);
-  const [dbg, setDbg] = useState({ t: 0, m: 0, p: 0 });   // diagnostics: touches / camera moves / pan events
   const mapReady = useRef(false);
   const follow = useRef(true);          // camera follows you until you drag the map
   const centerOn = (p, first = false) => {
@@ -213,47 +212,29 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
     setModal('report');
   };
 
+  const mapState = useMemo(() => ({
+    zones: zones.filter(z => !collected.has(z.id)).map(z => ({ id: z.id, center: z.center, radius: z.radius, sel: z.id === selId })),
+    me: pos, acc, obs: data.obs,
+    route: sel && pos && !collected.has(sel.id) ? [pos, sel.center] : null,
+  }), [zones, collected, selId, pos, acc, data.obs, sel]);
+
   // ---------- render ----------
   const near = pos ? zones.filter(z => !collected.has(z.id)).map(z => ({ z, d: dist(pos, z.center) })).sort((a, b) => a.d - b.d) : [];
   const lvl = level(data.xp);
 
   return (
     <View style={{ flex: 1, backgroundColor: C.ink }}>
-      <View style={StyleSheet.absoluteFill} onTouchStart={() => setDbg(d => ({ ...d, t: d.t + 1 }))}>
-      <MapView
-        ref={map} style={StyleSheet.absoluteFill}
-        onRegionChange={() => setDbg(d => ({ ...d, m: d.m + 1 }))}
-        initialCamera={{ center: DEMO_START, pitch: 0, heading: 0, altitude: 1600, zoom: 15.3 }}
-        userInterfaceStyle="dark" customMapStyle={Platform.OS === 'android' ? ANDROID_MAP_STYLE : undefined}
-        showsPointsOfInterest={false} showsCompass={false} toolbarEnabled={false}
-        onMapReady={() => { mapReady.current = true; if (posRef.current) centerOn(posRef.current, true); }}
-        onPanDrag={() => setDbg(d => ({ ...d, p: d.p + 1 }))} // also keeps the native pan recogniser enabled
-        onPress={e => {
-          const c = e.nativeEvent.coordinate;
-          const hit = zones.filter(z => !collected.has(z.id)).map(z => ({ z, d: dist(c, z.center) })).filter(x => x.d <= x.z.radius).sort((a, b) => a.d - b.d)[0];
+      <WebMap
+        ref={map} style={StyleSheet.absoluteFill} initialCenter={DEMO_START} state={mapState}
+        onReady={() => { mapReady.current = true; if (posRef.current) centerOn(posRef.current, true); }}
+        onDrag={() => { follow.current = false; }}
+        onPress={(c, zoneId) => {
           if (demo) { clearInterval(walkRef.current); updatePos(c, 5, 0, true); }
-          else if (hit) select(hit.z.id);
+          else if (zoneId) select(zoneId);
           else if (selId) setSelId(null);
         }}
-      >
-        {zones.filter(z => !collected.has(z.id)).map(z => {
-          const r = RAR[z.rarity], on = z.id === selId;
-          return (
-            <React.Fragment key={z.id}>
-              <Circle center={z.center} radius={z.radius} strokeColor={on ? '#FF8CC0' : 'rgba(255,95,162,0.9)'} fillColor={on ? 'rgba(255,95,162,0.55)' : 'rgba(255,95,162,0.38)'} strokeWidth={on ? 2.5 : 1.5} />
-              {/* target ring drawn by the map itself (custom marker views swallow pan gestures on iOS new-arch) */}
-              <Circle center={z.center} radius={on ? 9 : 7} strokeColor="#FFFFFF" strokeWidth={2.5} fillColor="rgba(10,11,13,0.85)" zIndex={50} />
-              <Circle center={z.center} radius={2.5} strokeWidth={0} fillColor={on ? C.acc : '#FFFFFF'} zIndex={51} />
-            </React.Fragment>
-          );
-        })}
-        {sel && pos && <Polyline coordinates={[pos, sel.center]} strokeColor={C.acc} strokeWidth={3.5} lineDashPattern={[2, 8]} />}
-        {data.obs.map(o => <Circle key={o.id} center={{ latitude: o.lat, longitude: o.lng }} radius={4} strokeColor={C.ink} strokeWidth={1.5} fillColor={C.warn} zIndex={60} />)}
-        {pos && <Circle center={pos} radius={Math.max(5, acc || 10)} strokeWidth={0} fillColor="rgba(255,95,162,0.12)" />}
-        {pos && <Circle center={pos} radius={6} strokeColor={C.ink} strokeWidth={3} fillColor={C.acc} zIndex={100} />}
-      </MapView>
-      </View>
-      <Text style={[s.build, { bottom: ins.bottom + 4 }]} pointerEvents="none">build {BUILD} | touch {dbg.t} | move {dbg.m} | pan {dbg.p}</Text>
+      />
+      <Text style={[s.build, { bottom: ins.bottom + 4 }]} pointerEvents="none">build {BUILD}</Text>
 
       {/* top bar */}
       <View style={[s.topbar, { top: ins.top + 6 }]} pointerEvents="box-none">
