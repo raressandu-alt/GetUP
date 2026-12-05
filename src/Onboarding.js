@@ -104,8 +104,9 @@ export default function Onboarding({ onDone, onPrivacy, onSafety, returning = fa
 
   return (
     <View style={s.root} {...pan.panHandlers}>
-      <LinearGradient colors={['#0C7A7D', '#0B4A4F', '#07181B', '#000']} locations={[0, 0.25, 0.55, 0.7]} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={['rgba(90,220,235,0.45)', 'transparent']} start={{ x: 1, y: 0 }} end={{ x: 0.4, y: 0.35 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['#FF2E86', '#C2125F', '#3A0A20', '#000']} locations={[0, 0.28, 0.56, 0.72]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['rgba(255,170,210,0.55)', 'transparent']} start={{ x: 1, y: 0 }} end={{ x: 0.35, y: 0.38 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['rgba(123,92,255,0.35)', 'transparent']} start={{ x: 0, y: 0.05 }} end={{ x: 0.5, y: 0.3 }} style={StyleSheet.absoluteFill} />
 
       <View style={[s.top, { paddingTop: ins.top + 8 }]}>
         <Pressable onPress={() => onDone(true)} hitSlop={12}><Text style={s.link}>Demo mode</Text></Pressable>

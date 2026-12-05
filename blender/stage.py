@@ -117,20 +117,23 @@ bt = bpy.context.object; bevel(bt, .03); add(bt, mat('bottle', hexc('#F07A22'), 
 bpy.ops.mesh.primitive_cylinder_add(radius=.06, depth=.07, location=(-1.15, 0.15, .535))
 add(bpy.context.object, mat('cap', hexc('#F2EEE8'), .5))
 
-# --- bunny (Higgsfield / Meshy GLB)
+# --- bunny (Higgsfield / Meshy GLB, static plush)
 bpy.ops.import_scene.gltf(filepath=GLB)
 objs = [o for o in bpy.context.selected_objects]
-bpy.ops.object.empty_add(location=(0, 0, 0)); root = bpy.context.object
+bpy.ops.object.empty_add(location=(0, 0, 0)); body = bpy.context.object      # pivot at the feet
 for o in objs:
-    if o.parent is None: o.parent = root
+    if o.parent is None: o.parent = body
 bpy.context.view_layer.update()
 pts = [o.matrix_world @ Vector(c) for o in objs if o.type == 'MESH' for c in o.bound_box]
 minz = min(p.z for p in pts); maxz = max(p.z for p in pts)
 cx = (min(p.x for p in pts) + max(p.x for p in pts)) / 2; cy = (min(p.y for p in pts) + max(p.y for p in pts)) / 2
-s = 1.25 / (maxz - minz)
 for o in objs:
-    if o.parent == root: o.location -= Vector((cx, cy, minz))
-root.scale = (s, s, s)
+    if o.parent == body: o.location -= Vector((cx, cy, minz))
+s = 1.5 / (maxz - minz)
+body.scale = (s, s, s)
+bpy.ops.object.empty_add(location=(0, 0, 0)); root = bpy.context.object      # walk path
+body.parent = root
+ACTION = None
 
 # --- lights + world
 def light(kind, loc, energy, color, size=2, rot=None):
@@ -140,11 +143,11 @@ def light(kind, loc, energy, color, size=2, rot=None):
     d = Vector((0, 0.3, 0.9)) - Vector(loc); l.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
     return l
 light('AREA', (-3, -4, 5), 900, (1, .96, .92), 4)       # key
-light('AREA', (3.5, -2, 2.5), 300, (1, .8, .7), 3)       # warm fill
-light('AREA', (0, 4, 4), 900, (.35, .9, 1), 5)           # teal rim
+light('AREA', (3.5, -2, 2.5), 320, (1, .7, .85), 3)      # soft pink fill
+light('AREA', (0, 4, 4), 1100, (1, .35, .65), 5)          # pink rim
 light('AREA', (0, -2, 6), 250, (1, 1, 1), 6)             # top soft
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
-w.node_tree.nodes['Background'].inputs[0].default_value = (0.02, 0.09, 0.1, 1)
+w.node_tree.nodes['Background'].inputs[0].default_value = (0.12, 0.02, 0.06, 1)
 w.node_tree.nodes['Background'].inputs[1].default_value = 0.6
 
 # --- camera
@@ -171,26 +174,24 @@ order = [proj(-SW / 2, PZ + SH / 2), proj(SW / 2, PZ + SH / 2), proj(SW / 2, PZ 
 island = [proj(-0.21, PZ + SH / 2 - 0.09), proj(0.21, PZ + SH / 2 - 0.21)]
 json.dump({'corners': order, 'radius': SR / SW, 'island': island}, open(os.path.join(OUT, 'screen.json'), 'w'), indent=1)
 
-# --- running loop: bunny hops laps around the phone (seamless loop)
-N = 72
+# --- walk loop: plush waddle toward the viewer (front-left of the stage), seamless 48 frames
+N = 48
 sc.frame_start, sc.frame_end = 1, N
 sc.render.fps = 24
 sc.render.resolution_x = sc.render.resolution_y = 820
 sc.render.image_settings.file_format = 'WEBP'; sc.render.image_settings.color_mode = 'RGBA'; sc.render.image_settings.quality = 90
-CX, CY, RX, RY, HOPS = 0.0, 0.25, 2.0, 1.08, 9
+STEPS = 4
 for f in range(N + 1):
-    t = f / N; a = -math.pi / 2 + 2 * math.pi * t           # start front-centre, run counter-clockwise
-    x, y = CX + RX * math.cos(a), CY + RY * math.sin(a)
-    dx, dy = -RX * math.sin(a), RY * math.cos(a)             # tangent = facing direction
-    ph = (t * HOPS) % 1.0
-    hop = math.sin(math.pi * ph)
-    root.location = (x, y, 0.32 * hop)
-    face = math.atan2(dy, dx) - math.pi / 2                  # Meshy model faces +Y
-    root.rotation_euler = (math.radians(12) * hop, 0, face)
-    sq = 1 - 0.12 * (1 - hop) ** 4                           # squash on landing
-    root.scale = (s * (2 - sq), s * (2 - sq), s * sq)
-    for prop in ('location', 'rotation_euler', 'scale'):
-        root.keyframe_insert(prop, frame=f + 1)
+    t = f / N; ph = 2 * math.pi * STEPS * t / 2          # one sway period = two steps
+    step = abs(math.sin(math.pi * STEPS * t))            # 0 at each footfall
+    root.location = (-1.0 + 0.10 * math.sin(2 * math.pi * t), -0.72 + 0.06 * math.sin(4 * math.pi * t), 0.07 * step)
+    root.rotation_euler = (math.radians(4 * step),                     # lean into the step
+                           math.radians(9 * math.sin(ph)),             # rock left / right
+                           math.radians(14 + 6 * math.sin(ph)))        # face the camera, slight turn per step
+    sq = 1 - 0.06 * (1 - step) ** 3                                    # tiny squash on footfall
+    body.scale = (s * (2 - sq), s * (2 - sq), s * sq)
+    for o, props in ((root, ('location', 'rotation_euler')), (body, ('scale',))):
+        for prop in props: o.keyframe_insert(prop, frame=f + 1)
 sc.render.filepath = os.path.join(OUT, 'run_')
 if os.environ.get('ONE'): sc.frame_start = sc.frame_end = int(os.environ['ONE'])
 bpy.ops.render.render(animation=True)
