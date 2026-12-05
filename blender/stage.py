@@ -38,24 +38,31 @@ for i, (x, y, r) in enumerate([(-2.2, -0.9, .12), (-1.9, -1.3, .08), (2.1, -1.1,
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=r, location=(x, y, r * .4))
     p = bpy.context.object; p.scale.z = .6; bpy.ops.object.shade_smooth(); add(p, mat(f'peb{i}', hexc('#3A322D'), .8))
 
-# --- phone
-PH_W, PH_H, PH_D = 1.5, 3.15, 0.13
-TILT = math.radians(-6)
-bpy.ops.mesh.primitive_cube_add(location=(0, 0.55, PH_H / 2 + 0.02))
-phone = bpy.context.object; phone.scale = (PH_W / 2, PH_D / 2, PH_H / 2)
-bpy.ops.object.transform_apply(scale=True); bevel(phone, 0.16, 10)
-add(phone, mat('phone', hexc('#121417'), 0.35, 0.6))
-phone.rotation_euler.x = TILT
-# screen: holdout => transparent in the render; the app puts a live map behind it
-SW, SH = PH_W - 0.12, PH_H - 0.12
-bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0.55 - PH_D / 2 - 0.004, PH_H / 2 + 0.02), rotation=(math.radians(90), 0, 0))
-scr = bpy.context.object; scr.scale = (SW, SH, 1); bpy.ops.object.transform_apply(scale=True)
+# --- phone: titanium frame, black glass bezel, rounded screen (holdout), dynamic island, side buttons
+PH_W, PH_H, PH_D = 1.62, 3.32, 0.15
+PY, PZ = 0.55, PH_H / 2 + 0.06            # centre of the phone
+FRONT = PY - PH_D / 2
+def rbox(name, w, d, h, loc, radius, m, seg=14):
+    bpy.ops.mesh.primitive_cube_add(location=loc)
+    o = bpy.context.object; o.name = name; o.scale = (w / 2, d / 2, h / 2)
+    bpy.ops.object.transform_apply(scale=True)
+    bv = o.modifiers.new('bev', 'BEVEL'); bv.width = radius; bv.segments = seg; bv.limit_method = 'ANGLE'
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.shade_smooth()
+    o.data.materials.append(m); return o
+titan = mat('titan', hexc('#B4BAC2'), 0.22, 1.0)
+glass = mat('glass', hexc('#050506'), 0.06, 0.0)
+rbox('frame', PH_W, PH_D, PH_H, (0, PY, PZ), 0.24, titan)
+rbox('bezel', PH_W - 0.05, 0.012, PH_H - 0.05, (0, FRONT - 0.004, PZ), 0.22, glass)
+SW, SH, SR = PH_W - 0.17, PH_H - 0.17, 0.17   # screen size + corner radius
 hold = bpy.data.materials.new('holdout'); hold.use_nodes = True
 nt = hold.node_tree; nt.nodes.clear()
 h = nt.nodes.new('ShaderNodeHoldout'); o = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(h.outputs[0], o.inputs[0])
-scr.data.materials.append(hold)
-scr.parent = phone; scr.matrix_parent_inverse = phone.matrix_world.inverted()
-# rotate screen about phone pivot along with phone
+SY = FRONT - 0.012
+scr = rbox('screen', SW, 0.004, SH, (0, SY, PZ), SR, hold, 16)
+rbox('island', 0.42, 0.004, 0.12, (0, SY - 0.004, PZ + SH / 2 - 0.15), 0.059, glass, 10)
+for zz, hh in ((0.75, 0.32), (0.32, 0.32)):
+    rbox('btnL', 0.03, 0.06, hh, (-PH_W / 2 - 0.012, PY, PZ + zz), 0.012, titan, 4)
+rbox('btnR', 0.03, 0.06, 0.5, (PH_W / 2 + 0.012, PY, PZ + 0.55), 0.012, titan, 4)
 bpy.context.view_layer.update()
 
 # --- mushroom trees
@@ -71,19 +78,43 @@ def tree(x, y, h, r, name):
     bpy.ops.object.shade_smooth(); add(c, mat(name + 'c', hexc('#4A3328'), .7))
 tree(-2.2, 1.45, 1.15, .7, 'tl'); tree(2.2, 1.5, 1.55, .8, 'tr')
 
-# --- credit token (like a race medal): capsule with "500"
-bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1, location=(0.45, -0.05, 0.5))
-tok = bpy.context.object; tok.scale = (.34, .1, .48); bpy.ops.object.transform_apply(scale=True)
-bpy.ops.object.shade_smooth(); add(tok, mat('token', hexc('#C9C6D0'), .25, .9))
-tok.rotation_euler = (math.radians(-8), 0, math.radians(-10))
-bpy.ops.object.text_add(location=(0.45, -0.13, 0.48), rotation=(math.radians(82), 0, math.radians(-10)))
-tx = bpy.context.object; tx.location.y = -0.45; tx.data.body = '500'; tx.data.align_x = 'CENTER'; tx.data.align_y = 'CENTER'
-tx.data.size = .26; tx.data.extrude = .012; add(tx, mat('txt', hexc('#15161A'), .4))
+# --- reward medal: pink metal rim, enamel face, embossed "500 CREDITS", gold studs, glow ring, stand
+bpy.ops.object.empty_add(location=(0, 0, 0)); medal = bpy.context.object
+def part(o):
+    o.parent = medal; return o
+pinkmetal = mat('pinkmetal', hexc('#FF2E86'), 0.22, 0.85)
+enamel = mat('enamel', hexc('#FFF1F7'), 0.32, 0.0)
+gold = mat('gold', hexc('#FFC53D'), 0.2, 1.0)
+glow = mat('glow', hexc('#FF5FA2'), 0.5, 0.0, emit=hexc('#FF5FA2'), strength=6)
+R90 = (math.radians(90), 0, 0)
+bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=0.5, depth=0.14, rotation=R90)
+o = bpy.context.object; bevel(o, 0.035, 6); o.data.materials.append(pinkmetal); part(o)
+bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=0.41, depth=0.17, rotation=R90)
+o = bpy.context.object; bevel(o, 0.02, 4); o.data.materials.append(enamel); part(o)
+bpy.ops.mesh.primitive_torus_add(major_radius=0.56, minor_radius=0.012, rotation=R90, location=(0, 0.03, 0))
+o = bpy.context.object; o.data.materials.append(glow); part(o)
+for k in range(12):
+    a2 = 2 * math.pi * k / 12
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.026, location=(0.455 * math.cos(a2), -0.075, 0.455 * math.sin(a2)))
+    o = bpy.context.object; bpy.ops.object.shade_smooth(); o.data.materials.append(gold); part(o)
+def label(body, size, z, m, extrude=0.016):
+    bpy.ops.object.text_add(location=(0, -0.087, z), rotation=R90)
+    t = bpy.context.object; t.data.body = body; t.data.align_x = 'CENTER'; t.data.align_y = 'CENTER'
+    t.data.size = size; t.data.extrude = extrude; t.data.bevel_depth = 0.004; t.data.materials.append(m); part(t)
+label('500', 0.3, 0.04, pinkmetal)
+label('CREDITS', 0.075, -0.17, mat('ink', hexc('#2A1020'), 0.4))
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.07, location=(0, -0.08, 0.3))   # little gem on top
+o = bpy.context.object; bpy.ops.object.shade_smooth(); o.scale.y = 0.6; o.data.materials.append(gold); part(o)
+medal.location = (1.18, 0.12, 0.66); medal.rotation_euler = (math.radians(-6), 0, math.radians(-22))
+bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.28, depth=0.1, location=(1.18, 0.15, 0.05))
+o = bpy.context.object; bevel(o, 0.03); o.data.materials.append(mat('stand', hexc('#1C1A1E'), 0.3, 0.8))
+bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.05, depth=0.12, location=(1.18, 0.15, 0.13))
+o = bpy.context.object; o.data.materials.append(pinkmetal)
 
 # --- bottle
-bpy.ops.mesh.primitive_cylinder_add(radius=.09, depth=.5, location=(1.2, 0.05, .25))
+bpy.ops.mesh.primitive_cylinder_add(radius=.09, depth=.5, location=(-1.15, 0.15, .25))
 bt = bpy.context.object; bevel(bt, .03); add(bt, mat('bottle', hexc('#F07A22'), .35))
-bpy.ops.mesh.primitive_cylinder_add(radius=.06, depth=.07, location=(1.2, 0.05, .535))
+bpy.ops.mesh.primitive_cylinder_add(radius=.06, depth=.07, location=(-1.15, 0.15, .535))
 add(bpy.context.object, mat('cap', hexc('#F2EEE8'), .5))
 
 # --- bunny (Higgsfield / Meshy GLB)
@@ -118,7 +149,7 @@ w.node_tree.nodes['Background'].inputs[1].default_value = 0.6
 
 # --- camera
 bpy.ops.object.camera_add(location=(0, -8.2, 3.1))
-cam = bpy.context.object; sc.camera = cam; cam.data.lens = 46
+cam = bpy.context.object; sc.camera = cam; cam.data.lens = 52
 cam.rotation_euler = (Vector((0, 0.3, 1.25)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
 
 # --- render settings
@@ -129,27 +160,23 @@ sc.render.film_transparent = True
 sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
 try: sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
 except Exception: pass
-try: sc.eevee.taa_render_samples = 64; sc.eevee.use_shadows = True; sc.eevee.use_raytracing = True
+try: sc.eevee.taa_render_samples = 96; sc.eevee.use_shadows = True; sc.eevee.use_raytracing = True
 except Exception: pass
 
-# screen corners in image space (0..1, top-left origin)
+# screen corners in image space (0..1, top-left origin) + corner radius, for the live map in the app
 bpy.context.view_layer.update()
-mw = scr.matrix_world
-corners = []
-for v in scr.data.vertices:
-    p = world_to_camera_view(sc, cam, mw @ v.co); corners.append((p.x, 1 - p.y))
-# order TL, TR, BR, BL
-cxm = sum(c[0] for c in corners) / 4; cym = sum(c[1] for c in corners) / 4
-def q(c): return (0 if c[1] < cym else 2) + (0 if c[0] < cxm else 1) if c[1] < cym else (3 if c[0] < cxm else 2)
-order = sorted(corners, key=lambda c: (0 if c[1] < cym and c[0] < cxm else 1 if c[1] < cym else 2 if c[0] >= cxm else 3))
-json.dump({'w': sc.render.resolution_x, 'h': sc.render.resolution_y, 'corners': order}, open(os.path.join(OUT, 'screen.json'), 'w'), indent=1)
+def proj(x, z):
+    p = world_to_camera_view(sc, cam, Vector((x, SY - 0.002, z))); return (p.x, 1 - p.y)
+order = [proj(-SW / 2, PZ + SH / 2), proj(SW / 2, PZ + SH / 2), proj(SW / 2, PZ - SH / 2), proj(-SW / 2, PZ - SH / 2)]
+island = [proj(-0.21, PZ + SH / 2 - 0.09), proj(0.21, PZ + SH / 2 - 0.21)]
+json.dump({'corners': order, 'radius': SR / SW, 'island': island}, open(os.path.join(OUT, 'screen.json'), 'w'), indent=1)
 
 # --- running loop: bunny hops laps around the phone (seamless loop)
 N = 72
 sc.frame_start, sc.frame_end = 1, N
 sc.render.fps = 24
-sc.render.resolution_x = sc.render.resolution_y = 640
-sc.render.image_settings.file_format = 'WEBP'; sc.render.image_settings.color_mode = 'RGBA'; sc.render.image_settings.quality = 82
+sc.render.resolution_x = sc.render.resolution_y = 820
+sc.render.image_settings.file_format = 'WEBP'; sc.render.image_settings.color_mode = 'RGBA'; sc.render.image_settings.quality = 90
 CX, CY, RX, RY, HOPS = 0.0, 0.25, 2.0, 1.08, 9
 for f in range(N + 1):
     t = f / N; a = -math.pi / 2 + 2 * math.pi * t           # start front-centre, run counter-clockwise
@@ -165,5 +192,6 @@ for f in range(N + 1):
     for prop in ('location', 'rotation_euler', 'scale'):
         root.keyframe_insert(prop, frame=f + 1)
 sc.render.filepath = os.path.join(OUT, 'run_')
+if os.environ.get('ONE'): sc.frame_start = sc.frame_end = int(os.environ['ONE'])
 bpy.ops.render.render(animation=True)
 print('DONE', order)

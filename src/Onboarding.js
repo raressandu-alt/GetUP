@@ -33,29 +33,31 @@ const SLIDES = [
 ];
 
 // a few fake zones for the live mini-map on the stage phone
+// pink reward circles, same look as the real map
 const MINI = [
-  { c: offset(DEMO_START, 260, 30), r: 70, col: '#FFC53D' },
-  { c: offset(DEMO_START, 330, 250), r: 55, col: '#4CC3FF' },
-  { c: offset(DEMO_START, 210, 150), r: 45, col: '#5EE38B' },
+  { c: offset(DEMO_START, 230, 20), r: 80 },
+  { c: offset(DEMO_START, 300, 250), r: 65 },
+  { c: offset(DEMO_START, 260, 135), r: 55 },
 ];
 
 function MiniMap() {
   const ref = useRef(null);
   useEffect(() => { // slow orbit = the screen feels alive, not a picture
     let h = 0;
-    const tick = () => { h = (h + 50) % 360; ref.current?.animateCamera({ heading: h, pitch: 55, center: DEMO_START, altitude: 1400, zoom: 15.4 }, { duration: 3900 }); };
+    const tick = () => { h = (h + 25) % 360; ref.current?.animateCamera({ heading: h, pitch: 0, center: DEMO_START, altitude: 1500, zoom: 15.2 }, { duration: 3900 }); };
     const t0 = setTimeout(tick, 600); const iv = setInterval(tick, 4000);
     return () => { clearTimeout(t0); clearInterval(iv); };
   }, []);
   return (
     <MapView
       ref={ref} style={StyleSheet.absoluteFill} pointerEvents="none"
-      initialCamera={{ center: DEMO_START, pitch: 55, heading: 0, altitude: 1400, zoom: 15.4 }}
-      userInterfaceStyle="dark" customMapStyle={Platform.OS === 'android' ? ANDROID_MAP_STYLE : undefined}
-      showsBuildings showsPointsOfInterest={false} showsCompass={false} toolbarEnabled={false}
+      initialCamera={{ center: DEMO_START, pitch: 0, heading: 0, altitude: 1500, zoom: 15.2 }}
+      userInterfaceStyle="dark" mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
+      customMapStyle={Platform.OS === 'android' ? ANDROID_MAP_STYLE : undefined}
+      showsBuildings={false} showsPointsOfInterest={false} showsCompass={false} toolbarEnabled={false}
       scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}
     >
-      {MINI.map((z, i) => <Circle key={i} center={z.c} radius={z.r} strokeColor={z.col} fillColor={z.col + '22'} strokeWidth={1.5} lineDashPattern={[4, 4]} />)}
+      {MINI.map((z, i) => <Circle key={i} center={z.c} radius={z.r} strokeColor="rgba(255,95,162,0.95)" fillColor={i === 0 ? 'rgba(255,95,162,0.55)' : 'rgba(255,95,162,0.38)'} strokeWidth={1.5} />)}
       <Polyline coordinates={[DEMO_START, offset(DEMO_START, 130, 10), MINI[0].c]} strokeColor="#FFFFFF" strokeWidth={2.5} lineDashPattern={[3, 5]} />
       <Marker coordinate={DEMO_START} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
         <View style={s.dot} />
@@ -95,6 +97,8 @@ export default function Onboarding({ onDone, onPrivacy, onSafety, returning = fa
     left: stage * Math.min(tl[0], bl[0]) - 1, top: stage * tl[1] - 1,
     width: stage * (Math.max(tr[0], br[0]) - Math.min(tl[0], bl[0])) + 2, height: stage * (bl[1] - tl[1]) + 2,
   };
+  hole.borderRadius = (SCREEN.radius || 0.1) * hole.width;
+  const u = hole.width / 100; // 1 unit = 1% of the screen width
   const sl = SLIDES[i], last = i === SLIDES.length - 1;
   const textStyle = { opacity: text, transform: [{ translateY: text.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] };
 
@@ -112,7 +116,24 @@ export default function Onboarding({ onDone, onPrivacy, onSafety, returning = fa
       <View style={{ width: stage, height: stage, alignSelf: 'center' }}>
         <View style={[s.hole, hole]}>
           <MiniMap />
-          <View style={s.holeCard}><Text style={s.holeT}>LEGENDARY</Text><Text style={s.holeD}>640 m</Text></View>
+          {/* phone UI, laid out in % of the screen so it always fits the rendered phone */}
+          <View pointerEvents="none" style={{ position: 'absolute', left: 6 * u, right: 6 * u, top: 15 * u, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 * u, backgroundColor: 'rgba(10,11,13,0.85)', borderRadius: 4 * u, paddingHorizontal: 3 * u, paddingVertical: 1.5 * u }}>
+              <Image source={require('../assets/logo.png')} style={{ width: 9 * u, height: 6 * u }} resizeMode="contain" />
+              <Text style={{ color: '#fff', fontFamily: F.d8, fontSize: 7.5 * u }}>getup!</Text>
+            </View>
+            <View style={{ backgroundColor: C.acc, borderRadius: 9 * u, paddingHorizontal: 3 * u, paddingVertical: 1 * u }}>
+              <Text style={{ color: C.ink, fontFamily: F.m7, fontSize: 5 * u }}>LV 3</Text>
+            </View>
+          </View>
+          <View pointerEvents="none" style={{ position: 'absolute', left: 5 * u, right: 5 * u, bottom: 6 * u, backgroundColor: 'rgba(19,21,25,0.94)', borderRadius: 7 * u, padding: 5 * u, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
+            <Text style={{ color: '#4CC3FF', fontFamily: F.m7, fontSize: 4.6 * u, letterSpacing: 0.4 * u }}>RARE - CLAUDE</Text>
+            <Text style={{ color: '#fff', fontFamily: F.d8, fontSize: 11 * u, marginTop: 0.5 * u }}>500 credits</Text>
+            <Text style={{ color: '#8D939C', fontFamily: F.d5, fontSize: 5 * u }}>You are inside the circle</Text>
+            <View style={{ marginTop: 4 * u, backgroundColor: C.acc, borderRadius: 10 * u, paddingVertical: 3.2 * u, alignItems: 'center' }}>
+              <Text style={{ color: '#fff', fontFamily: F.d8, fontSize: 7 * u }}>Start searching!</Text>
+            </View>
+          </View>
         </View>
         <RunningStage size={stage} />
       </View>
@@ -146,9 +167,6 @@ const s = StyleSheet.create({
   badge: { width: 46, height: 72, borderWidth: 3, borderColor: '#fff', borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   badgeT: { color: '#fff', fontFamily: F.d8, fontSize: 28, letterSpacing: -1 },
   hole: { position: 'absolute', overflow: 'hidden', borderRadius: 14, backgroundColor: '#0A0C0E' },
-  holeCard: { position: 'absolute', left: 6, right: 6, bottom: 6, backgroundColor: 'rgba(19,21,25,0.92)', borderRadius: 8, padding: 6, flexDirection: 'row', justifyContent: 'space-between' },
-  holeT: { color: '#FFC53D', fontFamily: F.m7, fontSize: 8 },
-  holeD: { color: '#aaa', fontFamily: F.m7, fontSize: 8 },
   dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: C.acc, borderWidth: 3, borderColor: C.ink },
   copy: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 26 },
   h1: { color: '#fff', fontFamily: F.d8, fontSize: 42, lineHeight: 44, letterSpacing: -1.4, textAlign: 'center' },
