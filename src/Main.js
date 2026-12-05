@@ -14,7 +14,7 @@ import {
 import Hunt from './Hunt';
 import SpinningCoin from './Coin';
 
-const BUILD = 'map-nomarkers-4';   // shown on the map so we can tell which update the phone runs
+const BUILD = 'map-revert-5';   // shown on the map so we can tell which update the phone runs
 
 // small target in the middle of a pink circle (map) / provider dot (lists)
 const Target = ({ sel }) => (
@@ -224,12 +224,10 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         ref={map} style={StyleSheet.absoluteFill}
         onRegionChange={() => setDbg(d => ({ ...d, m: d.m + 1 }))}
         initialCamera={{ center: DEMO_START, pitch: 0, heading: 0, altitude: 1600, zoom: 15.3 }}
-        userInterfaceStyle="dark" mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
-        customMapStyle={Platform.OS === 'android' ? ANDROID_MAP_STYLE : undefined}
-        showsBuildings={false} showsPointsOfInterest={false} showsCompass={false} toolbarEnabled={false} pitchEnabled={false} rotateEnabled
+        userInterfaceStyle="dark" customMapStyle={Platform.OS === 'android' ? ANDROID_MAP_STYLE : undefined}
+        showsPointsOfInterest={false} showsCompass={false} toolbarEnabled={false}
         onMapReady={() => { mapReady.current = true; if (posRef.current) centerOn(posRef.current, true); }}
         onPanDrag={() => setDbg(d => ({ ...d, p: d.p + 1 }))} // also keeps the native pan recogniser enabled
-        scrollEnabled zoomEnabled zoomTapEnabled
         onPress={e => {
           const c = e.nativeEvent.coordinate;
           const hit = zones.filter(z => !collected.has(z.id)).map(z => ({ z, d: dist(c, z.center) })).filter(x => x.d <= x.z.radius).sort((a, b) => a.d - b.d)[0];
