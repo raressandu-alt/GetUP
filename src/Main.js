@@ -57,7 +57,7 @@ function Sheet({ children, onClose }) {
       <Pressable style={s.backdrop} onPress={onClose} />
       <View style={[s.modal, { paddingBottom: ins.bottom + 18 }]}>
         <View style={s.grab} />
-        <ScrollView showsVerticalScrollIndicator={false}>{children}</ScrollView>
+        <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>{children}</ScrollView>
       </View>
     </Modal>
   );
@@ -217,6 +217,8 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
 
   return (
     <View style={{ flex: 1, backgroundColor: C.ink }}>
+      {/* any touch on the map = the user is exploring: stop auto-follow (◎ turns it back on) */}
+      <View style={StyleSheet.absoluteFill} onTouchStart={() => { follow.current = false; }}>
       <MapView
         ref={map} style={StyleSheet.absoluteFill}
         initialCamera={{ center: DEMO_START, pitch: 0, heading: 0, altitude: 1600, zoom: 15.3 }}
@@ -224,7 +226,7 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         customMapStyle={Platform.OS === 'android' ? ANDROID_MAP_STYLE : undefined}
         showsBuildings={false} showsPointsOfInterest={false} showsCompass={false} toolbarEnabled={false} pitchEnabled={false} rotateEnabled
         onMapReady={() => { mapReady.current = true; if (posRef.current) centerOn(posRef.current, true); }}
-        onPanDrag={() => { follow.current = false; }}
+        onPanDrag={() => {}} // keeps the native pan recogniser enabled (react-native-maps new-arch quirk)
         scrollEnabled zoomEnabled zoomTapEnabled
         onPress={e => {
           if (e.nativeEvent.action === 'marker-press') return;
@@ -252,6 +254,7 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         {pos && <Circle center={pos} radius={Math.max(5, acc || 10)} strokeWidth={0} fillColor="rgba(255,95,162,0.12)" />}
         {pos && <Marker coordinate={pos} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={1000}><View style={s.me} /></Marker>}
       </MapView>
+      </View>
 
       {/* top bar */}
       <View style={[s.topbar, { top: ins.top + 6 }]} pointerEvents="box-none">
