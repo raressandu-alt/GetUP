@@ -1,0 +1,162 @@
+// Welcome & get-started carousel (layout after Any Distance's welcome screen):
+// teal glow · logo badge · Blender-rendered 3D stage with the bunny · title · dots · white "Start →" pill.
+// The phone on the stage has a transparent screen; a live native map sits behind it.
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, Image, Pressable, Animated, PanResponder, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import MapView, { Circle, Polyline, Marker } from 'react-native-maps';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import { C, F, ANDROID_MAP_STYLE } from './theme';
+import { offset, DEMO_START } from './core';
+import SCREEN from '../assets/stage/screen.json';
+
+const STAGES = [
+  require('../assets/stage/stage_0.png'), require('../assets/stage/stage_1.png'), require('../assets/stage/stage_2.png'),
+  require('../assets/stage/stage_3.png'), require('../assets/stage/stage_4.png'),
+];
+
+const SLIDES = [
+  { a: 'Out of credits?', b: 'Get up.', p: 'Claude, OpenAI and Gemini credits are hidden all around your city.' },
+  { a: 'Walk into', b: 'the zone', p: 'Pick a reward on the map. The exact spot stays secret until you get there.' },
+  { a: 'Hunt it with', b: 'your camera', p: 'Aim and zoom. Your phone buzzes harder the closer you get.' },
+  { a: "Collect'em all", b: 'Common → Legendary', p: 'Fill your wallet, level up, then get back to building.' },
+  { a: 'Map your city', b: 'while you hunt', p: 'Optional: flag potholes, construction and closures. No photos are stored.' },
+];
+
+// a few fake zones for the live mini-map on the stage phone
+const MINI = [
+  { c: offset(DEMO_START, 260, 30), r: 70, col: '#FFC53D' },
+  { c: offset(DEMO_START, 330, 250), r: 55, col: '#4CC3FF' },
+  { c: offset(DEMO_START, 210, 150), r: 45, col: '#5EE38B' },
+];
+
+function MiniMap() {
+  const ref = useRef(null);
+  useEffect(() => { // slow orbit = the screen feels alive, not a picture
+    let h = 0;
+    const tick = () => { h = (h + 50) % 360; ref.current?.animateCamera({ heading: h, pitch: 55, center: DEMO_START, altitude: 1400, zoom: 15.4 }, { duration: 3900 }); };
+    const t0 = setTimeout(tick, 600); const iv = setInterval(tick, 4000);
+    return () => { clearTimeout(t0); clearInterval(iv); };
+  }, []);
+  return (
+    <MapView
+      ref={ref} style={StyleSheet.absoluteFill} pointerEvents="none"
+      initialCamera={{ center: DEMO_START, pitch: 55, heading: 0, altitude: 1400, zoom: 15.4 }}
+      userInterfaceStyle="dark" customMapStyle={Platform.OS === 'android' ? ANDROID_MAP_STYLE : undefined}
+      showsBuildings showsPointsOfInterest={false} showsCompass={false} toolbarEnabled={false}
+      scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}
+    >
+      {MINI.map((z, i) => <Circle key={i} center={z.c} radius={z.r} strokeColor={z.col} fillColor={z.col + '22'} strokeWidth={1.5} lineDashPattern={[4, 4]} />)}
+      <Polyline coordinates={[DEMO_START, offset(DEMO_START, 130, 10), MINI[0].c]} strokeColor="#FFFFFF" strokeWidth={2.5} lineDashPattern={[3, 5]} />
+      <Marker coordinate={DEMO_START} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
+        <View style={s.dot} />
+      </Marker>
+    </MapView>
+  );
+}
+
+export default function Onboarding({ onDone, onPrivacy, onSafety }) {
+  const { width, height } = useWindowDimensions();
+  const ins = useSafeAreaInsets();
+  const [i, setI] = useState(0);
+  const fades = useRef(STAGES.map((_, k) => new Animated.Value(k === 0 ? 1 : 0))).current;
+  const text = useRef(new Animated.Value(1)).current;
+  const iRef = useRef(0);
+
+  const go = n => {
+    n = Math.max(0, Math.min(SLIDES.length - 1, n));
+    if (n === iRef.current) return;
+    Haptics.selectionAsync();
+    Animated.parallel([
+      ...fades.map((f, k) => Animated.timing(f, { toValue: k === n ? 1 : 0, duration: 450, useNativeDriver: true })),
+      Animated.sequence([
+        Animated.timing(text, { toValue: 0, duration: 120, useNativeDriver: true }),
+        Animated.timing(text, { toValue: 1, duration: 320, useNativeDriver: true }),
+      ]),
+    ]).start();
+    setTimeout(() => { iRef.current = n; setI(n); }, 120);
+  };
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 16 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderRelease: (_, g) => { if (g.dx < -40) go(iRef.current + 1); else if (g.dx > 40) go(iRef.current - 1); },
+  })).current;
+
+  // stage = square render; size it to the space left after the copy block
+  const stage = Math.min(width, height - ins.top - 420, 520);
+  const [tl, tr, br, bl] = SCREEN.corners;
+  const hole = {
+    left: stage * Math.min(tl[0], bl[0]) - 1, top: stage * tl[1] - 1,
+    width: stage * (Math.max(tr[0], br[0]) - Math.min(tl[0], bl[0])) + 2, height: stage * (bl[1] - tl[1]) + 2,
+  };
+  const sl = SLIDES[i], last = i === SLIDES.length - 1;
+  const textStyle = { opacity: text, transform: [{ translateY: text.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] };
+
+  return (
+    <View style={s.root} {...pan.panHandlers}>
+      <LinearGradient colors={['#0C7A7D', '#0B4A4F', '#07181B', '#000']} locations={[0, 0.25, 0.55, 0.7]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['rgba(90,220,235,0.45)', 'transparent']} start={{ x: 1, y: 0 }} end={{ x: 0.4, y: 0.35 }} style={StyleSheet.absoluteFill} />
+
+      <View style={[s.top, { paddingTop: ins.top + 8 }]}>
+        <Pressable onPress={() => onDone(true)} hitSlop={12}><Text style={s.link}>Demo mode</Text></Pressable>
+        <View style={s.badge}><Text style={s.badgeT}>g<Text style={{ color: C.acc }}>!</Text></Text></View>
+        <View style={{ width: 88 }} />
+      </View>
+
+      <View style={{ width: stage, height: stage, alignSelf: 'center' }}>
+        <View style={[s.hole, hole]}>
+          <MiniMap />
+          <View style={s.holeCard}><Text style={s.holeT}>✳ LEGENDARY</Text><Text style={s.holeD}>640 m</Text></View>
+        </View>
+        {STAGES.map((src, k) => (
+          <Animated.Image key={k} source={src} style={[StyleSheet.absoluteFill, { width: stage, height: stage, opacity: fades[k] }]} resizeMode="contain" />
+        ))}
+      </View>
+
+      <View style={[s.copy, { paddingBottom: ins.bottom + 14 }]}>
+        <Animated.View style={textStyle}>
+          <Text style={s.h1}>{sl.a}{'\n'}<Text style={i === 0 || i === 3 ? { color: C.acc } : null}>{sl.b}</Text></Text>
+          <Text style={s.p}>{sl.p}</Text>
+        </Animated.View>
+        <View style={s.dots}>
+          {SLIDES.map((_, k) => <Pressable key={k} onPress={() => go(k)} hitSlop={8}><View style={[s.dotI, k === i && s.dotOn]} /></Pressable>)}
+        </View>
+        <Pressable onPress={() => (last ? onDone(false) : go(i + 1))} style={({ pressed }) => [s.start, pressed && { transform: [{ scale: 0.96 }] }]}>
+          <Text style={s.startT}>{last ? 'Get up' : 'Start'}</Text><Text style={s.arrow}>→</Text>
+        </Pressable>
+        {last ? <Pressable onPress={() => onDone(true)} hitSlop={8}><Text style={s.small}>No GPS? Try demo mode</Text></Pressable> : <View style={{ height: 22 }} />}
+        <View style={s.legal}>
+          <Pressable onPress={onPrivacy}><Text style={s.legalT}>Privacy</Text></Pressable>
+          <View style={s.sep} />
+          <Pressable onPress={onSafety}><Text style={s.legalT}>Safety rules</Text></Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#000' },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 22 },
+  link: { color: '#fff', fontFamily: F.d7, fontSize: 16, width: 88 },
+  badge: { width: 46, height: 72, borderWidth: 3, borderColor: '#fff', borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  badgeT: { color: '#fff', fontFamily: F.d8, fontSize: 28, letterSpacing: -1 },
+  hole: { position: 'absolute', overflow: 'hidden', borderRadius: 14, backgroundColor: '#0A0C0E' },
+  holeCard: { position: 'absolute', left: 6, right: 6, bottom: 6, backgroundColor: 'rgba(19,21,25,0.92)', borderRadius: 8, padding: 6, flexDirection: 'row', justifyContent: 'space-between' },
+  holeT: { color: '#FFC53D', fontFamily: F.m7, fontSize: 8 },
+  holeD: { color: '#aaa', fontFamily: F.m7, fontSize: 8 },
+  dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: C.acc, borderWidth: 3, borderColor: C.ink },
+  copy: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 26 },
+  h1: { color: '#fff', fontFamily: F.d8, fontSize: 42, lineHeight: 44, letterSpacing: -1.4, textAlign: 'center' },
+  p: { color: '#E4E6E2', fontFamily: F.d5, fontSize: 17, lineHeight: 23, textAlign: 'center', marginTop: 12, maxWidth: 340, alignSelf: 'center', minHeight: 46 },
+  dots: { flexDirection: 'row', gap: 10, marginTop: 20, marginBottom: 22 },
+  dotI: { width: 9, height: 9, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.35)' },
+  dotOn: { backgroundColor: '#fff', width: 22 },
+  start: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', paddingVertical: 13, paddingHorizontal: 30, borderRadius: 999 },
+  startT: { color: C.ink, fontFamily: F.d8, fontSize: 21 },
+  arrow: { color: C.ink, fontFamily: F.d8, fontSize: 24, marginTop: -2 },
+  small: { color: 'rgba(255,255,255,0.6)', fontFamily: F.d7, fontSize: 13, marginTop: 6, height: 22 },
+  legal: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
+  legalT: { color: '#fff', fontFamily: F.d7, fontSize: 14 },
+  sep: { width: 1, height: 14, backgroundColor: 'rgba(255,255,255,0.3)' },
+});

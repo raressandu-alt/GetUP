@@ -1,24 +1,32 @@
 {
   "expo": {
-    "name": "getup-app",
-    "slug": "getup-app",
-    "version": "1.0.0",
+    "name": "GETUP!",
+    "slug": "getup",
+    "scheme": "getup",
+    "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0B0D",
+    "splash": { "image": "./assets/splash.png", "resizeMode": "cover", "backgroundColor": "#07181B" },
     "ios": {
-      "supportsTablet": true
-    },
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+      "supportsTablet": false,
+      "bundleIdentifier": "app.getup.hunt",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "GETUP! uses your location to show rewards near you and to check when you enter a reward zone.",
+        "NSCameraUsageDescription": "The camera is used live during a hunt to find hidden rewards. Nothing is recorded.",
+        "NSMotionUsageDescription": "Motion sensors tell GETUP! where your camera is pointing during a hunt."
       }
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    }
+    "android": {
+      "package": "app.getup.hunt",
+      "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#07181B" },
+      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "CAMERA", "VIBRATE"]
+    },
+    "plugins": [
+      "expo-font",
+      ["expo-location", { "locationWhenInUsePermission": "GETUP! uses your location to show rewards near you and to check when you enter a reward zone." }],
+      ["expo-camera", { "cameraPermission": "The camera is used live during a hunt to find hidden rewards. Nothing is recorded.", "recordAudioAndroid": false }]
+    ]
   }
 }
