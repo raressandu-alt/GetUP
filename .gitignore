@@ -2,3 +2,12 @@ node_modules/
 .expo/
 dist/
 *.blend1
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.vercel/
+# laptop server (WIP): virtualenv, model weights, local data
+server/.venv/
+*.pt
+__pycache__/
