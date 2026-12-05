@@ -1,14 +1,18 @@
 {
   "expo": {
     "name": "GETUP!",
-    "slug": "getup",
+    "slug": "stefan",
     "scheme": "getup",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A0B0D",
-    "splash": { "image": "./assets/splash.png", "resizeMode": "cover", "backgroundColor": "#07181B" },
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#07181B"
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.getup.hunt",
@@ -20,13 +24,41 @@
     },
     "android": {
       "package": "app.getup.hunt",
-      "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#07181B" },
-      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "CAMERA", "VIBRATE"]
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#07181B"
+      },
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "CAMERA",
+        "VIBRATE",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.CAMERA"
+      ]
     },
     "plugins": [
       "expo-font",
-      ["expo-location", { "locationWhenInUsePermission": "GETUP! uses your location to show rewards near you and to check when you enter a reward zone." }],
-      ["expo-camera", { "cameraPermission": "The camera is used live during a hunt to find hidden rewards. Nothing is recorded.", "recordAudioAndroid": false }]
-    ]
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "GETUP! uses your location to show rewards near you and to check when you enter a reward zone."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "The camera is used live during a hunt to find hidden rewards. Nothing is recorded.",
+          "recordAudioAndroid": false
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "ed4f619b-8115-4860-a25b-c1994acdfd11"
+      }
+    },
+    "owner": "stefan00099s-team"
   }
 }
