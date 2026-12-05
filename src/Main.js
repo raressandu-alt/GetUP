@@ -55,7 +55,9 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
   const [acc, setAcc] = useState(null);
   const [demo, setDemo] = useState(startDemo);
   const [driving, setDriving] = useState(false);
-  const [zones, setZones] = useState([]);
+  const [genZones, setZones] = useState([]);
+  const [testZone, setTestZone] = useState(null);
+  const zones = useMemo(() => (testZone ? [testZone, ...genZones] : genZones), [genZones, testZone]);
   const [selId, setSelId] = useState(null);
   const [hunt, setHunt] = useState(null);
   const [reveal, setReveal] = useState(null);
@@ -73,6 +75,17 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
   const say = useCallback((msg) => { setToast(msg); clearTimeout(say.t); say.t = setTimeout(() => setToast(null), 2600); }, []);
   const patch = useCallback((p) => setData(d => { const n = { ...d, ...p }; Object.keys(p).forEach(k => save(k, n[k])); return n; }), [setData]);
 
+  // --- test circle centred on you (for testing the camera hunt anywhere)
+  const dropTestZone = useCallback((p) => {
+    if (!p) return;
+    const fb = Math.random() * 360;
+    setTestZone({
+      id: `test-${Date.now()}`, provider: 'claude', rarity: 'rare', amount: 500, poi: 'your location', test: true,
+      center: p, radius: 40, exact: offset(p, 15, fb), fallbackBearing: fb,
+      spot: { text: 'right around you' }, elev: 3,
+    });
+  }, []);
+
   // --- zones regenerate when you move > 450 m
   const regen = useCallback(async (p) => {
     genRef.current = p;
@@ -89,8 +102,9 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
     if (prev) { const d = dist(prev, p); if (d > 1 && d < 60) setData(dd => { const e = dd.explored + d; save('explored', Math.round(e)); return { ...dd, explored: e }; }); }
     setDriving(!sim && speed != null && speed > 7); // ~25 km/h → probably in a vehicle
     if (!genRef.current || dist(genRef.current, p) > 450) regen(p);
+    if (!prev) dropTestZone(p);
     if (!prev) map.current?.animateCamera({ center: p, pitch: 0, heading: 0, altitude: 1400, zoom: 15.6 }, { duration: 1600 });
-  }, [regen, setData]);
+  }, [regen, setData, dropTestZone]);
 
   // --- GPS
   useEffect(() => {
@@ -254,6 +268,7 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         <Text style={s.h3}>Settings</Text>
         <View style={s.toggle}><View style={{ flex: 1 }}><Text style={s.togT}>Vibrations</Text><Text style={s.fine}>Zone enter / exit, the glowing dot, finds</Text></View>
           <Switch value={data.vibrations !== false} onValueChange={v => { patch({ vibrations: v }); HapticsManager.setEnabled(v); if (v) HapticsManager.objectPlaced(); }} trackColor={{ true: C.acc }} /></View>
+        <Btn go title="Put a test circle here" onPress={() => { dropTestZone(posRef.current); setModal(null); say('Test circle placed on you. Start searching!'); }} />
         <Btn title="Privacy & street data" onPress={() => { setModal(null); setTimeout(() => setPrivacyOpen(true), 300); }} />
         <Btn ghost title="Close" onPress={() => setModal(null)} />
       </Sheet>}
