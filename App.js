@@ -46,6 +46,7 @@ export default function App() {
         <>
           <Onboarding
             onDone={d => { setDemo(d); setShowIntro(false); patch({ onboarded: true }); }}
+            returning={data.onboarded}
             onPrivacy={() => setPrivacyOpen(true)} onSafety={() => setSafety(true)} />
           {privacyOpen && <Modal transparent animationType="slide" onRequestClose={() => setPrivacyOpen(false)}>
             <Pressable style={s.back} onPress={() => setPrivacyOpen(false)} />

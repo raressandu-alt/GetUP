@@ -64,7 +64,7 @@ function MiniMap() {
   );
 }
 
-export default function Onboarding({ onDone, onPrivacy, onSafety }) {
+export default function Onboarding({ onDone, onPrivacy, onSafety, returning = false }) {
   const { width, height } = useWindowDimensions();
   const ins = useSafeAreaInsets();
   const [i, setI] = useState(0);
@@ -84,7 +84,7 @@ export default function Onboarding({ onDone, onPrivacy, onSafety }) {
     setTimeout(() => { iRef.current = n; setI(n); }, 120);
   };
   const pan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 16 && Math.abs(g.dx) > Math.abs(g.dy),
+    onMoveShouldSetPanResponder: (_, g) => !returning && Math.abs(g.dx) > 16 && Math.abs(g.dx) > Math.abs(g.dy),
     onPanResponderRelease: (_, g) => { if (g.dx < -40) go(iRef.current + 1); else if (g.dx > 40) go(iRef.current - 1); },
   })).current;
 
@@ -122,11 +122,11 @@ export default function Onboarding({ onDone, onPrivacy, onSafety }) {
           <Text style={s.h1}>{sl.a}{'\n'}<Text style={i === 0 || i === 3 ? { color: C.acc } : null}>{sl.b}</Text></Text>
           <Text style={s.p}>{sl.p}</Text>
         </Animated.View>
-        <View style={s.dots}>
+        <View style={[s.dots, returning && { opacity: 0 }]} pointerEvents={returning ? 'none' : 'auto'}>
           {SLIDES.map((_, k) => <Pressable key={k} onPress={() => go(k)} hitSlop={8}><View style={[s.dotI, k === i && s.dotOn]} /></Pressable>)}
         </View>
-        <Pressable onPress={() => (last ? onDone(false) : go(i + 1))} style={({ pressed }) => [s.start, pressed && { transform: [{ scale: 0.96 }] }]}>
-          <Text style={s.startT}>{last ? 'Get up' : 'Start'}</Text><IconArrow color={C.ink} size={24} sw={2.6} />
+        <Pressable onPress={() => (returning || last ? onDone(false) : go(i + 1))} style={({ pressed }) => [s.start, pressed && { transform: [{ scale: 0.96 }] }]}>
+          <Text style={s.startT}>{last && !returning ? 'Get up' : 'Start'}</Text><IconArrow color={C.ink} size={24} sw={2.6} />
         </Pressable>
         {last ? <Pressable onPress={() => onDone(true)} hitSlop={8}><Text style={s.small}>No GPS? Try demo mode</Text></Pressable> : <View style={{ height: 22 }} />}
         <View style={s.legal}>
