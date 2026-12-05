@@ -8,7 +8,8 @@ from __future__ import annotations
 import io, json, os, queue, threading, time, uuid
 from pathlib import Path
 from fastapi import FastAPI, File, Form, UploadFile, Body
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 
 import pipeline as P
@@ -29,6 +30,8 @@ lock = threading.Lock()
 jobs: 'queue.Queue[tuple]' = queue.Queue(maxsize=200)
 
 app = FastAPI(title='GETUP! street intelligence (prototype)')
+(DATA / 'reports').mkdir(exist_ok=True)
+app.mount('/reports', StaticFiles(directory=DATA / 'reports'), name='reports')
 
 
 def persist():
@@ -70,7 +73,7 @@ def process(raw: bytes, meta: dict, fid: str):
                 typ = 'sidewalk_obstacle'
             f, events = store.add_observation(typ, lat, lng, det['conf'], meta.get('device_id', 'anon'),
                                               source='camera', match=match, osm_features=ctx['features'])
-            out.append({'label': det['label'], 'type': typ, 'conf': round(det['conf'], 3), 'distance_m': round(dist_m, 1),
+            out.append({'label': det['label'], 'type': typ, 'conf': round(det['conf'], 3), 'bbox': [round(v, 4) for v in det['bbox']], 'distance_m': round(dist_m, 1),
                         'uncertainty_m': round(unc, 1), 'lat': round(lat, 6), 'lng': round(lng, 6), 'match': match,
                         'feature_id': f.id, 'feature_status': f.status})
         store.register_miss(phone, heading, {o['type'] for o in out})
@@ -159,6 +162,16 @@ def changes():
     return {'new': [f for f in fc['features'] if f['properties']['change'] == 'new'],
             'matched': [f for f in fc['features'] if f['properties']['change'] == 'matched'],
             'stale': stale}
+
+
+@app.get('/v1/report')
+def report():
+    """Build a before/after change report from all saved footage and open it."""
+    import importlib, report as R
+    importlib.reload(R)   # pick up report tweaks without restarting
+    with lock:
+        out = R.build(DATA)
+    return RedirectResponse(f'/reports/{out.name}/index.html')
 
 
 @app.get('/', response_class=HTMLResponse)
