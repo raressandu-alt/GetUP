@@ -14,6 +14,8 @@ import {
 import Hunt from './Hunt';
 import SpinningCoin from './Coin';
 
+const BUILD = 'map-free-drag-2';   // shown on the map so we can tell which update the phone runs
+
 // small target in the middle of a pink circle (map) / provider dot (lists)
 const Target = ({ sel }) => (
   <View style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}>
@@ -130,7 +132,6 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
     if (!genRef.current || dist(genRef.current, p) > 450) regen(p);
     if (!prev) dropTestZone(p);
     if (!prev) centerOn(p, true);
-    else if (follow.current && !sim) centerOn(p);
   }, [regen, setData, dropTestZone]);
 
   // --- GPS
@@ -217,8 +218,6 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
 
   return (
     <View style={{ flex: 1, backgroundColor: C.ink }}>
-      {/* any touch on the map = the user is exploring: stop auto-follow (◎ turns it back on) */}
-      <View style={StyleSheet.absoluteFill} onTouchStart={() => { follow.current = false; }}>
       <MapView
         ref={map} style={StyleSheet.absoluteFill}
         initialCamera={{ center: DEMO_START, pitch: 0, heading: 0, altitude: 1600, zoom: 15.3 }}
@@ -254,7 +253,7 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         {pos && <Circle center={pos} radius={Math.max(5, acc || 10)} strokeWidth={0} fillColor="rgba(255,95,162,0.12)" />}
         {pos && <Marker coordinate={pos} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={1000}><View style={s.me} /></Marker>}
       </MapView>
-      </View>
+      <Text style={[s.build, { bottom: ins.bottom + 4 }]} pointerEvents="none">build {BUILD}</Text>
 
       {/* top bar */}
       <View style={[s.topbar, { top: ins.top + 6 }]} pointerEvents="box-none">
@@ -451,6 +450,7 @@ const s = StyleSheet.create({
   fabT: { color: C.text, fontSize: 19 },
   toast: { position: 'absolute', alignSelf: 'center', backgroundColor: C.acc, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 12, maxWidth: '88%' },
   toastT: { color: C.ink, fontFamily: F.d8, fontSize: 15, textAlign: 'center' },
+  build: { position: 'absolute', left: 10, color: 'rgba(255,255,255,0.45)', fontFamily: F.m5, fontSize: 9 },
   cta: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   ctaBtn: { minWidth: 280, paddingHorizontal: 44, height: 64, borderRadius: 32, backgroundColor: C.acc, alignItems: 'center', justifyContent: 'center', shadowColor: C.acc, shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   ctaOff: { backgroundColor: '#3A3D44', shadowOpacity: 0, elevation: 0 },
