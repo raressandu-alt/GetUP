@@ -30,6 +30,25 @@ const Orb = ({ z, size = 36 }) => {
   );
 };
 
+// Shows the error on screen (instead of a blank screen) so it can be reported.
+class Boundary extends React.Component {
+  state = { err: null };
+  static getDerivedStateFromError(err) { return { err }; }
+  componentDidCatch(err, info) { console.error('Hunt crashed', err, info?.componentStack); }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <View style={{ flex: 1, backgroundColor: C.ink, padding: 28, justifyContent: 'center' }}>
+        <Text style={{ color: C.text, fontFamily: F.d8, fontSize: 24 }}>The camera screen hit an error</Text>
+        <Text selectable style={{ color: C.acc, fontFamily: F.m5, fontSize: 12, marginTop: 12 }}>{String(this.state.err?.message || this.state.err)}</Text>
+        <Pressable onPress={this.props.onExit} style={{ marginTop: 24, height: 54, borderRadius: 16, backgroundColor: C.acc, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: C.ink, fontFamily: F.d8, fontSize: 17 }}>Back to the map</Text>
+        </Pressable>
+      </View>
+    );
+  }
+}
+
 function Sheet({ children, onClose }) {
   const ins = useSafeAreaInsets();
   return (
@@ -257,9 +276,13 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         );
       })()}
 
-      {hunt && <Modal animationType="fade" onRequestClose={() => setHunt(null)} supportedOrientations={['portrait']}>
-        <Hunt zone={hunt} getPos={() => posRef.current} onExit={() => setHunt(null)} onFound={found} onReport={openReport} />
-      </Modal>}
+      {hunt && (
+        <View style={[StyleSheet.absoluteFill, { zIndex: 100, elevation: 100, backgroundColor: '#000' }]}>
+          <Boundary onExit={() => setHunt(null)}>
+            <Hunt zone={hunt} getPos={() => posRef.current} onExit={() => setHunt(null)} onFound={found} onReport={openReport} />
+          </Boundary>
+        </View>
+      )}
 
       {reveal && <Reveal {...reveal} onClose={() => setReveal(null)} onWallet={() => { setReveal(null); setModal('wallet'); }} />}
 
@@ -269,6 +292,7 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         <View style={s.toggle}><View style={{ flex: 1 }}><Text style={s.togT}>Vibrations</Text><Text style={s.fine}>Zone enter / exit, the glowing dot, finds</Text></View>
           <Switch value={data.vibrations !== false} onValueChange={v => { patch({ vibrations: v }); HapticsManager.setEnabled(v); if (v) HapticsManager.objectPlaced(); }} trackColor={{ true: C.acc }} /></View>
         <Btn go title="Put a test circle here" onPress={() => { dropTestZone(posRef.current); setModal(null); say('Test circle placed on you. Start searching!'); }} />
+        <Btn title="Show welcome screens again" onPress={() => { setModal(null); setTimeout(() => patch({ onboarded: false }), 300); }} />
         <Btn title="Privacy & street data" onPress={() => { setModal(null); setTimeout(() => setPrivacyOpen(true), 300); }} />
         <Btn ghost title="Close" onPress={() => setModal(null)} />
       </Sheet>}

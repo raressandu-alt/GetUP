@@ -229,7 +229,7 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
 }
 
 const s = StyleSheet.create({
-  root: { ...StyleSheet.absoluteFillObject, backgroundColor: '#000', overflow: 'hidden' },
+  root: { flex: 1, backgroundColor: '#000', overflow: 'hidden' },
   center: { alignItems: 'center', justifyContent: 'center' },
   h: { color: C.text, fontFamily: F.d8, fontSize: 28, textAlign: 'center' },
   body: { color: '#C9CDD3', fontFamily: F.d5, fontSize: 16, lineHeight: 22, textAlign: 'center', marginVertical: 14 },
