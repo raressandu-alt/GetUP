@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Modal, Pressable, Text, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, BricolageGrotesque_500Medium, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
+import { useFonts, Tomorrow_500Medium, Tomorrow_700Bold_Italic, Tomorrow_800ExtraBold_Italic } from '@expo-google-fonts/tomorrow';
 import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import Onboarding from './src/Onboarding';
 import Main, { Privacy } from './src/Main';
@@ -28,7 +28,7 @@ class Boundary extends React.Component {
 }
 
 export default function App() {
-  const [fonts] = useFonts({ BricolageGrotesque_500Medium, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, JetBrainsMono_500Medium, JetBrainsMono_700Bold });
+  const [fonts] = useFonts({ Tomorrow_500Medium, Tomorrow_700Bold_Italic, Tomorrow_800ExtraBold_Italic, JetBrainsMono_500Medium, JetBrainsMono_700Bold });
   const [data, setData] = useState(null);
   const [demo, setDemo] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);

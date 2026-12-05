@@ -4,7 +4,7 @@ export const C = {
   hot: '#FF4D2E', cold: '#3B82F6', warn: '#FFB020',
 };
 export const F = {
-  d5: 'BricolageGrotesque_500Medium', d7: 'BricolageGrotesque_700Bold', d8: 'BricolageGrotesque_800ExtraBold',
+  d5: 'Tomorrow_500Medium', d7: 'Tomorrow_700Bold_Italic', d8: 'Tomorrow_800ExtraBold_Italic',
   m5: 'JetBrainsMono_500Medium', m7: 'JetBrainsMono_700Bold',
 };
 // Apple Maps uses dark mode natively; this style darkens Google Maps on Android to match.
