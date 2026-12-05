@@ -14,7 +14,7 @@ import {
 import Hunt from './Hunt';
 import SpinningCoin from './Coin';
 
-const BUILD = 'map-free-drag-2';   // shown on the map so we can tell which update the phone runs
+const BUILD = 'map-debug-3';   // shown on the map so we can tell which update the phone runs
 
 // small target in the middle of a pink circle (map) / provider dot (lists)
 const Target = ({ sel }) => (
@@ -73,6 +73,7 @@ const Btn = ({ title, onPress, go, ghost, disabled, style, icon }) => (
 export default function Main({ data, setData, startDemo, privacyOpen, setPrivacyOpen }) {
   const ins = useSafeAreaInsets();
   const map = useRef(null);
+  const [dbg, setDbg] = useState({ t: 0, m: 0, p: 0 });   // diagnostics: touches / camera moves / pan events
   const mapReady = useRef(false);
   const follow = useRef(true);          // camera follows you until you drag the map
   const centerOn = (p, first = false) => {
@@ -218,14 +219,16 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
 
   return (
     <View style={{ flex: 1, backgroundColor: C.ink }}>
+      <View style={StyleSheet.absoluteFill} onTouchStart={() => setDbg(d => ({ ...d, t: d.t + 1 }))}>
       <MapView
         ref={map} style={StyleSheet.absoluteFill}
+        onRegionChange={() => setDbg(d => ({ ...d, m: d.m + 1 }))}
         initialCamera={{ center: DEMO_START, pitch: 0, heading: 0, altitude: 1600, zoom: 15.3 }}
         userInterfaceStyle="dark" mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
         customMapStyle={Platform.OS === 'android' ? ANDROID_MAP_STYLE : undefined}
         showsBuildings={false} showsPointsOfInterest={false} showsCompass={false} toolbarEnabled={false} pitchEnabled={false} rotateEnabled
         onMapReady={() => { mapReady.current = true; if (posRef.current) centerOn(posRef.current, true); }}
-        onPanDrag={() => {}} // keeps the native pan recogniser enabled (react-native-maps new-arch quirk)
+        onPanDrag={() => setDbg(d => ({ ...d, p: d.p + 1 }))} // also keeps the native pan recogniser enabled
         scrollEnabled zoomEnabled zoomTapEnabled
         onPress={e => {
           if (e.nativeEvent.action === 'marker-press') return;
@@ -253,7 +256,8 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         {pos && <Circle center={pos} radius={Math.max(5, acc || 10)} strokeWidth={0} fillColor="rgba(255,95,162,0.12)" />}
         {pos && <Marker coordinate={pos} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={1000}><View style={s.me} /></Marker>}
       </MapView>
-      <Text style={[s.build, { bottom: ins.bottom + 4 }]} pointerEvents="none">build {BUILD}</Text>
+      </View>
+      <Text style={[s.build, { bottom: ins.bottom + 4 }]} pointerEvents="none">build {BUILD} | touch {dbg.t} | move {dbg.m} | pan {dbg.p}</Text>
 
       {/* top bar */}
       <View style={[s.topbar, { top: ins.top + 6 }]} pointerEvents="box-none">
@@ -450,7 +454,7 @@ const s = StyleSheet.create({
   fabT: { color: C.text, fontSize: 19 },
   toast: { position: 'absolute', alignSelf: 'center', backgroundColor: C.acc, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 12, maxWidth: '88%' },
   toastT: { color: C.ink, fontFamily: F.d8, fontSize: 15, textAlign: 'center' },
-  build: { position: 'absolute', left: 10, color: 'rgba(255,255,255,0.45)', fontFamily: F.m5, fontSize: 9 },
+  build: { position: 'absolute', left: 10, color: '#fff', backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 6, fontFamily: F.m7, fontSize: 11 },
   cta: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   ctaBtn: { minWidth: 280, paddingHorizontal: 44, height: 64, borderRadius: 32, backgroundColor: C.acc, alignItems: 'center', justifyContent: 'center', shadowColor: C.acc, shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   ctaOff: { backgroundColor: '#3A3D44', shadowOpacity: 0, elevation: 0 },
