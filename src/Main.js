@@ -1,7 +1,7 @@
 // Main experience: black map with pink reward circles -> zone -> camera hunt -> reveal. Plus wallet, privacy, street reports.
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { View, Text, Pressable, StyleSheet, Modal, ScrollView, Switch, Share, Linking, Animated, Platform, Image, TextInput } from 'react-native';
-import MapView, { Marker, Circle, Polyline } from 'react-native-maps';
+import MapView, { Circle, Polyline } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { HapticsManager } from './haptics';
 import { createZoneTracker } from './zone';
@@ -14,7 +14,7 @@ import {
 import Hunt from './Hunt';
 import SpinningCoin from './Coin';
 
-const BUILD = 'map-debug-3';   // shown on the map so we can tell which update the phone runs
+const BUILD = 'map-nomarkers-4';   // shown on the map so we can tell which update the phone runs
 
 // small target in the middle of a pink circle (map) / provider dot (lists)
 const Target = ({ sel }) => (
@@ -231,8 +231,10 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         onPanDrag={() => setDbg(d => ({ ...d, p: d.p + 1 }))} // also keeps the native pan recogniser enabled
         scrollEnabled zoomEnabled zoomTapEnabled
         onPress={e => {
-          if (e.nativeEvent.action === 'marker-press') return;
-          if (demo) { clearInterval(walkRef.current); updatePos(e.nativeEvent.coordinate, 5, 0, true); }
+          const c = e.nativeEvent.coordinate;
+          const hit = zones.filter(z => !collected.has(z.id)).map(z => ({ z, d: dist(c, z.center) })).filter(x => x.d <= x.z.radius).sort((a, b) => a.d - b.d)[0];
+          if (demo) { clearInterval(walkRef.current); updatePos(c, 5, 0, true); }
+          else if (hit) select(hit.z.id);
           else if (selId) setSelId(null);
         }}
       >
@@ -241,20 +243,16 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
           return (
             <React.Fragment key={z.id}>
               <Circle center={z.center} radius={z.radius} strokeColor={on ? '#FF8CC0' : 'rgba(255,95,162,0.9)'} fillColor={on ? 'rgba(255,95,162,0.55)' : 'rgba(255,95,162,0.38)'} strokeWidth={on ? 2.5 : 1.5} />
-              <Marker coordinate={z.center} anchor={{ x: 0.5, y: 0.5 }} onPress={() => select(z.id)} tracksViewChanges={!freezeMarkers} zIndex={on ? 999 : RARITY.indexOf(r)}>
-                <Target sel={on} />
-              </Marker>
+              {/* target ring drawn by the map itself (custom marker views swallow pan gestures on iOS new-arch) */}
+              <Circle center={z.center} radius={on ? 9 : 7} strokeColor="#FFFFFF" strokeWidth={2.5} fillColor="rgba(10,11,13,0.85)" zIndex={50} />
+              <Circle center={z.center} radius={2.5} strokeWidth={0} fillColor={on ? C.acc : '#FFFFFF'} zIndex={51} />
             </React.Fragment>
           );
         })}
         {sel && pos && <Polyline coordinates={[pos, sel.center]} strokeColor={C.acc} strokeWidth={3.5} lineDashPattern={[2, 8]} />}
-        {data.obs.map(o => (
-          <Marker key={o.id} coordinate={{ latitude: o.lat, longitude: o.lng }} title={CAT[o.category]?.label} description={new Date(o.observed_at).toLocaleString()} tracksViewChanges={!freezeMarkers}>
-            <View style={s.obsPin} />
-          </Marker>
-        ))}
+        {data.obs.map(o => <Circle key={o.id} center={{ latitude: o.lat, longitude: o.lng }} radius={4} strokeColor={C.ink} strokeWidth={1.5} fillColor={C.warn} zIndex={60} />)}
         {pos && <Circle center={pos} radius={Math.max(5, acc || 10)} strokeWidth={0} fillColor="rgba(255,95,162,0.12)" />}
-        {pos && <Marker coordinate={pos} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={1000}><View style={s.me} /></Marker>}
+        {pos && <Circle center={pos} radius={6} strokeColor={C.ink} strokeWidth={3} fillColor={C.acc} zIndex={100} />}
       </MapView>
       </View>
       <Text style={[s.build, { bottom: ins.bottom + 4 }]} pointerEvents="none">build {BUILD} | touch {dbg.t} | move {dbg.m} | pan {dbg.p}</Text>
