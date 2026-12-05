@@ -71,6 +71,12 @@ const Btn = ({ title, onPress, go, ghost, disabled, style, icon }) => (
 export default function Main({ data, setData, startDemo, privacyOpen, setPrivacyOpen }) {
   const ins = useSafeAreaInsets();
   const map = useRef(null);
+  const mapReady = useRef(false);
+  const follow = useRef(true);          // camera follows you until you drag the map
+  const centerOn = (p, first = false) => {
+    if (!p || !mapReady.current) return;
+    map.current?.animateCamera(first ? { center: p, pitch: 0, heading: 0, altitude: 1400, zoom: 15.6 } : { center: p }, { duration: first ? 1200 : 600 });
+  };
   const [pos, setPos] = useState(null);
   const [acc, setAcc] = useState(null);
   const [demo, setDemo] = useState(startDemo);
@@ -123,7 +129,8 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
     setDriving(!sim && speed != null && speed > 7); // ~25 km/h → probably in a vehicle
     if (!genRef.current || dist(genRef.current, p) > 450) regen(p);
     if (!prev) dropTestZone(p);
-    if (!prev) map.current?.animateCamera({ center: p, pitch: 0, heading: 0, altitude: 1400, zoom: 15.6 }, { duration: 1600 });
+    if (!prev) centerOn(p, true);
+    else if (follow.current && !sim) centerOn(p);
   }, [regen, setData, dropTestZone]);
 
   // --- GPS
@@ -216,6 +223,9 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         userInterfaceStyle="dark" mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
         customMapStyle={Platform.OS === 'android' ? ANDROID_MAP_STYLE : undefined}
         showsBuildings={false} showsPointsOfInterest={false} showsCompass={false} toolbarEnabled={false} pitchEnabled={false} rotateEnabled
+        onMapReady={() => { mapReady.current = true; if (posRef.current) centerOn(posRef.current, true); }}
+        onPanDrag={() => { follow.current = false; }}
+        scrollEnabled zoomEnabled zoomTapEnabled
         onPress={e => {
           if (e.nativeEvent.action === 'marker-press') return;
           if (demo) { clearInterval(walkRef.current); updatePos(e.nativeEvent.coordinate, 5, 0, true); }
@@ -256,7 +266,7 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
       </View>
       {demo && <View style={[s.demo, { top: ins.top + 60 }]}><Text style={s.demoT}>DEMO - tap the map to teleport</Text></View>}
       <View style={[s.fabs, { top: ins.top + 64 }]}>
-        <Pressable style={s.fab} onPress={() => pos && map.current?.animateCamera({ center: pos, pitch: 0, heading: 0, altitude: 1100, zoom: 16 }, { duration: 800 })}><IconLocate /></Pressable>
+        <Pressable style={s.fab} onPress={() => { follow.current = true; if (pos) map.current?.animateCamera({ center: pos, pitch: 0, heading: 0, altitude: 1100, zoom: 16 }, { duration: 800 }); }}><IconLocate /></Pressable>
         <Pressable style={s.fab} onPress={openReport}><IconFlag /></Pressable>
         <Pressable style={s.fab} onPress={() => setModal('settings')}><IconGear /></Pressable>
       </View>
