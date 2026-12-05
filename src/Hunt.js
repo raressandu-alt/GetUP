@@ -24,7 +24,7 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
   const [perm, requestPerm] = useCameraPermissions();
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [phase, setPhase] = useState('search'); // search | placed | done
-  const [f, setF] = useState({ x: -999, y: -999, onScreen: false, lock: 0, hint: 'Scan around you slowly', heading: 0, zoom: 1, weak: false });
+  const [f, setF] = useState({ x: -999, y: -999, onScreen: false, lock: 0, hint: 'Point your phone down at the street', heading: 0, zoom: 1, weak: false });
   const [hintText, setHintText] = useState(null);
   const [canHint, setCanHint] = useState(false);
   const [sensor, setSensor] = useState(true);
@@ -33,6 +33,7 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
   const hop = useRef(new Animated.Value(0)).current;
   const p = PROVIDERS[zone.provider], r = RAR[zone.rarity];
 
+  const streetElev = -18 - (zone.fallbackBearing % 10);
   const targetBearing = () => {
     const pos = getPos();
     return pos && dist(pos, zone.exact) > 8 ? bearing(pos, zone.exact) : zone.fallbackBearing;
@@ -84,14 +85,15 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
     const loop = () => {
       const now = Date.now(), dt = Math.min(64, now - lastT); lastT = now;
       const fovH = FOV / st.zoom, fovV = fovH * Hh / W;
-      const dh = angDiff(targetBearing(), st.heading), dv = clamp(zone.elev, -6, 8) - st.pitch;
+      const dh = angDiff(targetBearing(), st.heading), dv = streetElev - st.pitch;
       const err = Math.hypot(dh, dv);
+      const catchErr = Math.hypot(dh, dv * 0.45); // tilt matters less than direction
       const x = W / 2 + (dh / fovH) * W, y = Hh / 2 - (dv / fovV) * Hh;
       const onScreen = x > 0 && x < W && y > 0 && y < Hh;
-      const centered = err < Math.max(6, fovH * 0.2);   // anywhere inside the big centre ring
+      const centered = catchErr < Math.max(10, fovH * 0.28); // anywhere inside the big centre ring
 
       if (st.phase === 'search') {
-        st.lock = centered ? st.lock + dt / 700 : Math.max(0, st.lock - dt / 2000);
+        st.lock = centered ? st.lock + dt / 500 : Math.max(0, st.lock - dt / 2500);
         // slow pulse while the dot is visible, a little faster when centred
         if (onScreen && now - st.lastPulse > (centered ? 650 : 1400)) { st.lastPulse = now; HapticsManager.dotPulse(centered ? 1 : 0.2); }
         if (st.lock >= 1) {
@@ -102,10 +104,11 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
       }
       // weak tracking: compass accuracy unknown/poor (iOS: degrees, Android: 0-3 level)
       const weak = st.gotHeading && st.acc != null && (Platform.OS === 'ios' ? (st.acc < 0 || st.acc > 25) : st.acc <= 1);
-      let hint = 'Scan around you slowly';
+      let hint = 'Point your phone down at the street and turn slowly';
       if (st.phase === 'placed') hint = 'Tap the bunny';
       else if (st.lock > 0.05) hint = 'Hold steady...';
       else if (onScreen) hint = 'There it is. Put the dot inside the circle.';
+      else if (st.gotPitch && st.pitch > -8) hint = 'Tilt your phone down, toward the street';
       const pos = getPos();
       if (pos && dist(pos, zone.center) > zone.radius + 10) hint = 'You are leaving the zone';
       setF({ x, y, onScreen, lock: clamp(st.lock, 0, 1), hint, heading: st.heading, zoom: st.zoom, weak });
@@ -214,7 +217,7 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
       )}
 
       <View style={[s.bottom, { bottom: ins.bottom + 16 }]}>
-        <Pressable disabled={!canHint} style={[s.chip, !canHint && { opacity: 0.4 }]} onPress={() => setHintText(`${cardinal(targetBearing())}, ${zone.elev > 8 ? 'look up' : zone.elev < -4 ? 'look down' : 'eye level'}`)}>
+        <Pressable disabled={!canHint} style={[s.chip, !canHint && { opacity: 0.4 }]} onPress={() => setHintText(`${cardinal(targetBearing())}, on the street, look down`)}>
           <Text style={s.chipT}>{hintText || 'Hint'}</Text>
         </Pressable>
         <View style={s.zoomer}>
