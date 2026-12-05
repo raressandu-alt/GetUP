@@ -84,14 +84,14 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
     const loop = () => {
       const now = Date.now(), dt = Math.min(64, now - lastT); lastT = now;
       const fovH = FOV / st.zoom, fovV = fovH * Hh / W;
-      const dh = angDiff(targetBearing(), st.heading), dv = zone.elev - st.pitch;
+      const dh = angDiff(targetBearing(), st.heading), dv = clamp(zone.elev, -6, 8) - st.pitch;
       const err = Math.hypot(dh, dv);
       const x = W / 2 + (dh / fovH) * W, y = Hh / 2 - (dv / fovV) * Hh;
       const onScreen = x > 0 && x < W && y > 0 && y < Hh;
-      const centered = err < Math.max(1.5, fovH * 0.09);
+      const centered = err < Math.max(6, fovH * 0.2);   // anywhere inside the big centre ring
 
       if (st.phase === 'search') {
-        st.lock = centered ? st.lock + dt / 1200 : Math.max(0, st.lock - dt / 500);
+        st.lock = centered ? st.lock + dt / 700 : Math.max(0, st.lock - dt / 2000);
         // slow pulse while the dot is visible, a little faster when centred
         if (onScreen && now - st.lastPulse > (centered ? 650 : 1400)) { st.lastPulse = now; HapticsManager.dotPulse(centered ? 1 : 0.2); }
         if (st.lock >= 1) {
@@ -105,7 +105,7 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
       let hint = 'Scan around you slowly';
       if (st.phase === 'placed') hint = 'Tap the bunny';
       else if (st.lock > 0.05) hint = 'Hold steady...';
-      else if (onScreen) hint = 'There it is. Center the glowing dot.';
+      else if (onScreen) hint = 'There it is. Put the dot inside the circle.';
       const pos = getPos();
       if (pos && dist(pos, zone.center) > zone.radius + 10) hint = 'You are leaving the zone';
       setF({ x, y, onScreen, lock: clamp(st.lock, 0, 1), hint, heading: st.heading, zoom: st.zoom, weak });
@@ -177,7 +177,7 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
 
       {/* the small glowing dot */}
       {phase === 'search' && (
-        <View pointerEvents="none" style={[s.dotWrap, { transform: [{ translateX: f.x - 20 }, { translateY: f.y - 20 }] }]}>
+        <View pointerEvents="none" style={[s.dotWrap, { transform: [{ translateX: f.x - 28 }, { translateY: f.y - 28 }] }]}>
           <View style={s.dotGlow} /><View style={s.dot} />
         </View>
       )}
@@ -237,18 +237,18 @@ const s = StyleSheet.create({
   btnGoT: { color: C.ink, fontFamily: F.d8, fontSize: 17 },
   btnGhost: { alignSelf: 'stretch', height: 54, alignItems: 'center', justifyContent: 'center' },
   btnGhostT: { color: C.text, fontFamily: F.d7, fontSize: 16 },
-  dotWrap: { position: 'absolute', left: 0, top: 0, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  dotGlow: { position: 'absolute', width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,95,162,0.28)', shadowColor: C.acc, shadowOpacity: 1, shadowRadius: 14 },
-  dot: { width: 11, height: 11, borderRadius: 6, backgroundColor: '#FFE3F0', shadowColor: C.acc, shadowOpacity: 1, shadowRadius: 8, borderWidth: 2, borderColor: C.acc },
+  dotWrap: { position: 'absolute', left: 0, top: 0, width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  dotGlow: { position: 'absolute', width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,95,162,0.28)', shadowColor: C.acc, shadowOpacity: 1, shadowRadius: 14 },
+  dot: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFE3F0', shadowColor: C.acc, shadowOpacity: 1, shadowRadius: 8, borderWidth: 2, borderColor: C.acc },
   top: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
   ib: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   compass: { flex: 1, height: 34, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.55)', overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   tape: { position: 'absolute', top: 9, width: 28, textAlign: 'center', color: '#ddd', fontFamily: F.m7, fontSize: 11 },
   caret: { position: 'absolute', left: '50%', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: C.acc },
   meta: { position: 'absolute', left: 16, right: 16, textAlign: 'center', color: 'rgba(255,255,255,0.8)', fontFamily: F.m5, fontSize: 11, textShadowColor: '#000', textShadowRadius: 3 },
-  reticle: { position: 'absolute', left: '50%', top: '50%', width: 80, height: 80, marginLeft: -40, marginTop: -40, alignItems: 'center', justifyContent: 'center' },
-  retRing: { position: 'absolute', width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)' },
-  retLock: { position: 'absolute', width: 64, height: 64, borderRadius: 32, borderWidth: 4, borderColor: C.acc },
+  reticle: { position: 'absolute', left: '50%', top: '50%', width: 140, height: 140, marginLeft: -70, marginTop: -70, alignItems: 'center', justifyContent: 'center' },
+  retRing: { position: 'absolute', width: 128, height: 128, borderRadius: 64, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)' },
+  retLock: { position: 'absolute', width: 128, height: 128, borderRadius: 64, borderWidth: 5, borderColor: C.acc },
   hintWrap: { position: 'absolute', top: '58%', left: 20, right: 20, alignItems: 'center' },
   hint: { color: '#fff', fontFamily: F.d8, fontSize: 15, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, overflow: 'hidden', textAlign: 'center' },
   warn: { fontSize: 12, backgroundColor: 'rgba(255,176,32,0.9)', color: '#111' },
