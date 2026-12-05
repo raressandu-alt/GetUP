@@ -234,7 +234,6 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
           else if (selId) setSelId(null);
         }}
       />
-      <Text style={[s.build, { bottom: ins.bottom + 4 }]} pointerEvents="none">build {BUILD}</Text>
 
       {/* top bar */}
       <View style={[s.topbar, { top: ins.top + 6 }]} pointerEvents="box-none">
