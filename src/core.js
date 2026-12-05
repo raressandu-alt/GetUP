@@ -130,11 +130,15 @@ export const DEFAULTS = {
   history: [], collected: [], obs: [], xp: 0, explored: 0,
   consent: { observe: false, commercial: false, decided: false },
   vibrations: true,
+  footage: false,                      // send street frames to the laptop server
+  serverUrl: 'http://10.0.0.70:8787',
+  deviceId: null,
 };
 export async function loadAll() {
   const out = { ...DEFAULTS };
   const pairs = await AsyncStorage.multiGet(Object.keys(DEFAULTS).map(k => 'getup:' + k));
   for (const [k, v] of pairs) if (v != null) { try { out[k.slice(6)] = JSON.parse(v); } catch {} }
+  if (!out.deviceId) { out.deviceId = 'dev-' + Math.random().toString(36).slice(2, 12); save('deviceId', out.deviceId); }
   return out;
 }
 export const save = (k, v) => AsyncStorage.setItem('getup:' + k, JSON.stringify(v)).catch(() => {});

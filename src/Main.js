@@ -1,6 +1,6 @@
 // Main experience: black map with pink reward circles -> zone -> camera hunt -> reveal. Plus wallet, privacy, street reports.
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, ScrollView, Switch, Share, Linking, Animated, Platform, Image } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Modal, ScrollView, Switch, Share, Linking, Animated, Platform, Image, TextInput } from 'react-native';
 import MapView, { Marker, Circle, Polyline } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { HapticsManager } from './haptics';
@@ -193,6 +193,7 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
       observed_at: new Date().toISOString(), source: 'getup-app/0.1', demo, consent: { commercial: data.consent.commercial },
     };
     patch({ obs: [...data.obs, o], xp: data.xp + 15 });
+    if (data.footage && data.serverUrl) fetch(data.serverUrl.replace(/\/$/, '') + '/v1/observations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...o, device_id: data.deviceId }) }).catch(() => {});
     HapticsManager.success();
     setModal(null); say(`${CAT[category].label} logged. +15 XP`);
   };
@@ -245,7 +246,7 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
       <View style={[s.topbar, { top: ins.top + 6 }]} pointerEvents="box-none">
         <View style={[s.brand, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
           <Image source={require('../assets/logo.png')} style={{ width: 30, height: 20 }} resizeMode="contain" />
-          <Text style={s.brandT}>get<Text style={{ color: C.acc }}>up!</Text></Text>
+          <Image source={require('../assets/wordmark.png')} style={{ width: 106, height: 16 }} resizeMode="contain" />
         </View>
         <Pressable style={s.pill} onPress={() => setModal('wallet')}>
           <View style={s.lvl}><Text style={s.lvlT}>LV {lvl}</Text></View>
@@ -282,7 +283,8 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
       {hunt && (
         <View style={[StyleSheet.absoluteFill, { zIndex: 100, elevation: 100, backgroundColor: '#000' }]}>
           <Boundary onExit={() => setHunt(null)}>
-            <Hunt zone={hunt} getPos={() => posRef.current} onExit={() => setHunt(null)} onFound={found} onReport={openReport} />
+            <Hunt zone={hunt} getPos={() => posRef.current} onExit={() => setHunt(null)} onFound={found} onReport={openReport}
+              footage={data.footage ? { url: data.serverUrl, deviceId: data.deviceId, sessionId: `${data.deviceId}-${hunt.id}`.slice(0, 60), getAcc: () => acc } : null} />
           </Boundary>
         </View>
       )}
@@ -294,6 +296,17 @@ export default function Main({ data, setData, startDemo, privacyOpen, setPrivacy
         <Text style={s.h3}>Settings</Text>
         <View style={s.toggle}><View style={{ flex: 1 }}><Text style={s.togT}>Vibrations</Text><Text style={s.fine}>Zone enter / exit, the glowing dot, finds</Text></View>
           <Switch value={data.vibrations !== false} onValueChange={v => { patch({ vibrations: v }); HapticsManager.setEnabled(v); if (v) HapticsManager.objectPlaced(); }} trackColor={{ true: C.acc }} /></View>
+        <View style={s.toggle}><View style={{ flex: 1 }}><Text style={s.togT}>Save street footage to my laptop</Text><Text style={s.fine}>While the camera is open, a frame every 2 s goes to your laptop server. People, cars and plates are blurred there before saving.</Text></View>
+          <Switch value={!!data.footage} onValueChange={v => patch({ footage: v })} trackColor={{ true: C.acc }} /></View>
+        <View style={[s.toggle, { flexDirection: 'column', alignItems: 'stretch', gap: 6 }]}>
+          <Text style={s.togT}>Laptop server</Text>
+          <TextInput value={data.serverUrl} onChangeText={v => patch({ serverUrl: v.trim() })} autoCapitalize="none" autoCorrect={false} keyboardType="url"
+            style={{ color: C.text, fontFamily: F.m5, fontSize: 14, backgroundColor: C.ink, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: C.line }} />
+          <Pressable onPress={async () => {
+            try { const r = await fetch(data.serverUrl.replace(/\/$/, '') + '/v1/health'); const j = await r.json(); say(`Laptop OK - ${j.frames} frames saved`); }
+            catch { say('Laptop not reachable. Same Wi-Fi? Server running?'); }
+          }}><Text style={{ color: C.acc, fontFamily: F.d7 }}>Test connection</Text></Pressable>
+        </View>
         <Btn go title="Put a test circle here" onPress={() => { dropTestZone(posRef.current); setModal(null); say('Test circle placed on you. Start searching!'); }} />
         <Btn title="Show welcome screens again" onPress={() => { setModal(null); setTimeout(() => patch({ onboarded: false }), 300); }} />
         <Btn title="Privacy & street data" onPress={() => { setModal(null); setTimeout(() => setPrivacyOpen(true), 300); }} />
@@ -393,7 +406,7 @@ export function Privacy({ data, patch, fromReport, onDone }) {
       <Text style={s.h3}>Help map your city</Text>
       <Text style={s.muted}>Optional. Off by default. Change it anytime.</Text>
       <Li b="What:" t="street conditions you choose to report (potholes, construction, closures, obstacles, flooding). Each report is a label, a location and a time." />
-      <Li b="Camera:" t="live only during a hunt, and you always see it. No photo or video is recorded or uploaded." />
+      <Li b="Camera:" t="live only during a hunt, and you always see it. Nothing is recorded unless you turn on 'Save street footage to my laptop' in Settings: then a frame every 2 s goes to your own laptop server, which blurs people, cars and plates before saving." />
       <Li b="Why:" t="a fresher, structured map of how streets change, useful for navigation, robotics and autonomous mobility." />
       <Li b="Commercial use" t="is a separate opt-in: anonymized, aggregated observations may be licensed to mapping, robotics or autonomous-driving companies. Never faces, plates or private spaces." />
       <Li b="Retention:" t="stored on this phone until you delete it. No server yet." />

@@ -18,7 +18,7 @@ import { IconClose, IconPlus, IconMinus, IconFlag } from './icons';
 const FOV = 62;          // horizontal field of view at 1x (degrees)
 const BUNNY = require('../assets/bunny.png');
 
-export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
+export default function Hunt({ zone, getPos, onExit, onFound, onReport, footage = null }) {
   const { width: W, height: Hh } = useWindowDimensions();
   const ins = useSafeAreaInsets();
   const [perm, requestPerm] = useCameraPermissions();
@@ -29,6 +29,9 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
   const [canHint, setCanHint] = useState(false);
   const [sensor, setSensor] = useState(true);
   const st = useRef({ heading: Math.random() * 360, pitch: 0, zoom: 1, lock: 0, lastPulse: 0, gotHeading: false, gotPitch: false, pinch: null, last: null, acc: null, phase: 'search' }).current;
+  const cam = useRef(null);
+  const [sent, setSent] = useState(0);
+  const [upErr, setUpErr] = useState(false);
   const pop = useRef(new Animated.Value(0)).current;
   const hop = useRef(new Animated.Value(0)).current;
   const p = PROVIDERS[zone.provider], r = RAR[zone.rarity];
@@ -77,6 +80,32 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
     const t = setTimeout(() => setCanHint(true), 15000);
     return () => { alive = false; headSub?.remove?.(); motionSub?.remove?.(); clearTimeout(t); };
   }, [active]);
+
+  // street footage: one silent frame every 2 s -> laptop server (only when the user turned it on)
+  useEffect(() => {
+    if (!footage || !active || !perm?.granted) return;
+    let busy = false;
+    const iv = setInterval(async () => {
+      if (busy || !cam.current) return;
+      const pos = getPos();
+      if (!pos) return;
+      busy = true;
+      try {
+        const pic = await cam.current.takePictureAsync({ quality: 0.45, shutterSound: false });
+        const fd = new FormData();
+        fd.append('file', { uri: pic.uri, name: 'frame.jpg', type: 'image/jpeg' });
+        fd.append('meta', JSON.stringify({
+          device_id: footage.deviceId, session_id: footage.sessionId, ts: Date.now(),
+          lat: pos.latitude, lng: pos.longitude, acc: footage.getAcc?.() ?? null,
+          heading: Math.round(st.heading * 10) / 10, pitch: Math.round(st.pitch * 10) / 10, zone_id: zone.id,
+        }));
+        const r = await fetch(footage.url.replace(/\/$/, '') + '/v1/frames', { method: 'POST', body: fd });
+        if (r.ok) { setSent(n => n + 1); setUpErr(false); } else setUpErr(true);
+      } catch { setUpErr(true); }
+      finally { busy = false; }
+    }, 2000);
+    return () => clearInterval(iv);
+  }, [footage?.url, footage?.sessionId, active, perm?.granted]);
 
   // frame loop
   useEffect(() => {
@@ -174,7 +203,7 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
   return (
     <View style={s.root} {...pan.panHandlers}>
       {perm?.granted && active ? (
-        <CameraView style={[StyleSheet.absoluteFill, { transform: [{ scale: f.zoom }] }]} facing="back" />
+        <CameraView ref={cam} style={[StyleSheet.absoluteFill, { transform: [{ scale: f.zoom }] }]} facing="back" />
       ) : (
         <LinearGradient colors={['#0B3D44', '#2C6E73', '#121416']} locations={[0, 0.5, 0.5]} style={StyleSheet.absoluteFill} />
       )}
@@ -202,6 +231,12 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport }) {
           <View style={s.caret} />
         </View>
       </View>
+      {footage && (
+        <View style={[s.rec, { top: ins.top + 88 }]} pointerEvents="none">
+          <View style={[s.recDot, upErr && { backgroundColor: '#FFB020' }]} />
+          <Text style={s.recT}>{upErr ? 'Laptop not reachable' : `Saving street footage to laptop - ${sent}`}</Text>
+        </View>
+      )}
       <Text style={[s.meta, { top: ins.top + 62 }]} numberOfLines={2}>{r.label.toUpperCase()} - {p.name.toUpperCase()} - hidden {zone.spot.text}</Text>
 
       {phase === 'search' && (
@@ -249,6 +284,9 @@ const s = StyleSheet.create({
   compass: { flex: 1, height: 34, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.55)', overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   tape: { position: 'absolute', top: 9, width: 28, textAlign: 'center', color: '#ddd', fontFamily: F.m7, fontSize: 11 },
   caret: { position: 'absolute', left: '50%', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: C.acc },
+  rec: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF3B5C' },
+  recT: { color: '#fff', fontFamily: F.m7, fontSize: 10 },
   meta: { position: 'absolute', left: 16, right: 16, textAlign: 'center', color: 'rgba(255,255,255,0.8)', fontFamily: F.m5, fontSize: 11, textShadowColor: '#000', textShadowRadius: 3 },
   reticle: { position: 'absolute', left: '50%', top: '50%', width: 100, height: 100, marginLeft: -50, marginTop: -50, alignItems: 'center', justifyContent: 'center' },
   retRing: { position: 'absolute', width: 90, height: 90, borderRadius: 45, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)' },

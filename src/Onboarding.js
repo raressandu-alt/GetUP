@@ -121,7 +121,7 @@ export default function Onboarding({ onDone, onPrivacy, onSafety, returning = fa
           <View pointerEvents="none" style={{ position: 'absolute', left: 6 * u, right: 6 * u, top: 15 * u, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 * u, backgroundColor: 'rgba(10,11,13,0.85)', borderRadius: 4 * u, paddingHorizontal: 3 * u, paddingVertical: 1.5 * u }}>
               <Image source={require('../assets/logo.png')} style={{ width: 9 * u, height: 6 * u }} resizeMode="contain" />
-              <Text style={{ color: '#fff', fontFamily: F.d8, fontSize: 7.5 * u }}>getup!</Text>
+              <Image source={require('../assets/wordmark-white.png')} style={{ width: 30 * u, height: 4.6 * u }} resizeMode="contain" />
             </View>
             <View style={{ backgroundColor: C.acc, borderRadius: 9 * u, paddingHorizontal: 3 * u, paddingVertical: 1 * u }}>
               <Text style={{ color: C.ink, fontFamily: F.m7, fontSize: 5 * u }}>LV 3</Text>
