@@ -12,6 +12,7 @@ import {
   PROVIDERS, RARITY, RAR, CATS, CAT, DEMO_START, dist, bearing, offset, fmtDist, makeZones, fetchPOIs, level, levelXp, save,
 } from './core';
 import Hunt from './Hunt';
+import SpinningCoin from './Coin';
 
 // small target in the middle of a pink circle (map) / provider dot (lists)
 const Target = ({ sel }) => (
@@ -342,7 +343,7 @@ function Reveal({ z, p, r, bal, onClose, onWallet }) {
           }} />
         ))}
         <Animated.View style={{ width: '88%', alignItems: 'center', transform: [{ scale: pop }], paddingBottom: ins.bottom }}>
-          <Image source={require('../assets/bunny.png')} style={{ width: 130, height: 150 }} resizeMode="contain" />
+          <SpinningCoin size={150} />
           <Text style={s.found}>YOU{'\n'}FOUND IT!</Text>
           <Text style={[s.rar, { color: r.color, marginTop: 8 }]}>{r.label} reward · +{r.xp} XP</Text>
           <Text style={s.revealAmt}>{p.fmt(z.amount)}</Text>

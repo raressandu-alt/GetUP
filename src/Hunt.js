@@ -14,9 +14,9 @@ import { C, F } from './theme';
 import { PROVIDERS, RAR, angDiff, bearing, dist, clamp, lerp, cardinal, toDeg } from './core';
 import { HapticsManager } from './haptics';
 import { IconClose, IconPlus, IconMinus, IconFlag } from './icons';
+import SpinningCoin from './Coin';
 
 const FOV = 62;          // horizontal field of view at 1x (degrees)
-const BUNNY = require('../assets/bunny.png');
 
 export default function Hunt({ zone, getPos, onExit, onFound, onReport, footage = null }) {
   const { width: W, height: Hh } = useWindowDimensions();
@@ -134,7 +134,7 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport, footage 
       // weak tracking: compass accuracy unknown/poor (iOS: degrees, Android: 0-3 level)
       const weak = st.gotHeading && st.acc != null && (Platform.OS === 'ios' ? (st.acc < 0 || st.acc > 25) : st.acc <= 1);
       let hint = 'Point your phone down at the street and turn slowly';
-      if (st.phase === 'placed') hint = 'Tap the bunny';
+      if (st.phase === 'placed') hint = 'Tap the coin to collect it';
       else if (st.lock > 0.05) hint = 'Hold steady...';
       else if (onScreen) hint = 'There it is. Put the dot inside the circle.';
       else if (st.gotPitch && st.pitch > -8) hint = 'Tilt your phone down, toward the street';
@@ -198,7 +198,7 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport, footage 
     const a = Math.round((f.heading + d) / 15) * 15, n = ((a % 360) + 360) % 360;
     tape.push({ off: angDiff(a, f.heading) * 3, lab: n % 45 === 0 ? cardinal(n) : String(n), c: n % 90 === 0 });
   }
-  const bunnySize = 120 + f.zoom * 24;
+  const bunnySize = 130 + f.zoom * 24;   // reward coin
 
   return (
     <View style={s.root} {...pan.panHandlers}>
@@ -216,10 +216,10 @@ export default function Hunt({ zone, getPos, onExit, onFound, onReport, footage 
       )}
       {/* placed bunny, anchored to the dot's direction */}
       {phase !== 'search' && (
-        <Animated.View style={{ position: 'absolute', left: f.x - bunnySize / 2, top: f.y - bunnySize * 0.85, width: bunnySize, height: bunnySize,
+        <Animated.View style={{ position: 'absolute', left: f.x - bunnySize / 2, top: f.y - bunnySize / 2, width: bunnySize, height: bunnySize,
           transform: [{ scale: pop }, { translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -40] }) }] }}>
           <Pressable onPress={tapBunny} style={{ flex: 1 }}>
-            <Image source={BUNNY} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+            <SpinningCoin size={bunnySize} />
           </Pressable>
         </Animated.View>
       )}
